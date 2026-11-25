@@ -1,0 +1,160 @@
+{
+  "intro": [
+    { "id": "INTRO00", "speaker": "action", "cue": "props", "en": "Morta puts a phone and three request folders on the desk.", "zh": "莫塔把一部手机和三份委托文件夹放在桌上。" },
+    { "id": "INTRO01", "speaker": "morta", "en": "When the world ended, I thought everyone might finally quiet down.", "zh": "世界末日那天，我还以为大家终于能安静点了。" },
+    { "id": "INTRO02", "speaker": "player", "en": "And?", "zh": "然后呢？" },
+    { "id": "INTRO03", "speaker": "morta", "en": "The first thing they did with their minds back was ask if their exes came back too.", "zh": "他们恢复神智后做的第一件事，就是打听前任是不是也回来了。" },
+    { "id": "INTRO04", "speaker": "player", "en": "So you opened a dating agency?", "zh": "所以你开了家婚介所？" },
+    { "id": "INTRO05", "speaker": "morta", "en": "If death couldn't solve their problems, someone might as well charge for trying.", "zh": "既然死亡都解决不了他们的问题，那总得有人收费试试。" },
+    { "id": "INTRO06", "speaker": "morta", "en": "Check the files fast, and don't slip. Get enough right in a row, and we find someone special.", "zh": "档案要看得快，别出错。连续判断对足够多次，我们就能找到特别的人。" },
+    { "id": "INTRO07", "speaker": "player", "en": "And then?", "zh": "然后呢？" },
+    { "id": "INTRO08", "speaker": "morta", "en": "Send the invite and archive them quick. The good ones go offline fast.", "zh": "发出邀请，赶紧归档。好对象下线可快了。" },
+    { "id": "INTRO09", "speaker": "player", "en": "What do you call them?", "zh": "他们叫什么？" },
+    { "id": "INTRO10", "speaker": "morta", "en": "Undead Soulmates. Clients pay more for a good name.", "zh": "不死灵魂伴侣。名字好听，客户愿意多付钱。" },
+    { "id": "INTRO11", "speaker": "morta", "en": "Finish these three requests, hire some help, and the agency is yours.", "zh": "完成这三份委托，再招几个帮手，这家婚介所就归你了。" },
+    { "id": "INTRO12", "speaker": "action", "cue": "knock", "en": "A knock at the door.", "zh": "有人敲门。" }
+  ],
+
+  "l1_open": [
+    { "id": "L1OPEN01", "speaker": "zombella", "en": "I'm going to a wedding-themed singles night. The dress is ready. I just need to meet the groom.", "zh": "我要去参加一个婚礼主题的单身派对。婚纱准备好了，就差见见新郎。" },
+    { "id": "L1OPEN02", "speaker": "player", "en": "What kind of partner?", "zh": "想要什么样的对象？" },
+    { "id": "L1OPEN03", "speaker": "zombella", "en": "Exactly three eyes.", "zh": "正好三只眼睛。" },
+    { "id": "L1OPEN04", "speaker": "zombella", "en": "My ex had two. One watched me. The other watched my brain pudding.", "zh": "我前任有两只。一只看着我，另一只盯着我的脑子布丁。" },
+    { "id": "L1OPEN05", "speaker": "zombella", "en": "With a third one, maybe he could watch himself.", "zh": "要是有第三只，说不定他还能看看自己。" },
+    { "id": "L1OPEN06", "speaker": "player", "en": "I'll find you three great candidates. You choose who to date.", "zh": "我会帮你找三位优秀的候选人，和谁约会你自己选。" },
+    { "id": "L1OPEN07", "speaker": "zombella", "en": "Perfect. Make sure they bring all their eyes.", "zh": "太好了。让他们把眼睛都带齐。" }
+  ],
+  "l1_tut": [
+    { "id": "TUT101", "speaker": "morta", "en": "Only count eyes with pupils. An empty socket is an empty house.", "zh": "只数有瞳孔的眼睛。空眼窝就是空房子。" },
+    { "id": "TUT102", "speaker": "morta", "en": "Too few, press right. Too many, press left. Just right, press up.", "zh": "太少按右，太多按左，刚好按上。" },
+    { "id": "TUT103", "speaker": "morta", "en": "Get them right in a row. One mistake and you start the row again.", "zh": "要连续判断正确。错一次就得从头再来。" },
+    { "id": "TUT104", "speaker": "morta", "en": "Don't stare too long. Three seconds, then the file goes back in the pile.", "zh": "别盯太久。三秒之后，档案就放回去了。" },
+    { "id": "TUT105", "speaker": "morta", "en": "When the card lights up, stop sorting. Hit Space as fast as you can.", "zh": "卡片一发光就别分类了，拼命按空格。" },
+    { "id": "TUT106", "speaker": "morta", "en": "Too many mistakes and the client makes a scene. Don't panic. Keep working.", "zh": "错太多，客户就会闹起来。别慌，继续干活。" }
+  ],
+  "l1_chaos": [
+    { "id": "L1CHAOS", "speaker": "morta", "en": "She threw the bouquet! Don't catch it. Count!", "zh": "她把捧花扔出来了！别接，快数！" }
+  ],
+  "l1_win_a": [
+    { "id": "L1WIN01", "speaker": "zombella", "en": "Three wonderful candidates… I think I'm going to cry.", "zh": "三位这么好的候选人……我要哭了。" },
+    { "id": "L1WIN02", "speaker": "player", "en": "Tissue?", "zh": "要纸巾吗？" }
+  ],
+  "l1_win_b": [
+    { "id": "L1WIN02A", "speaker": "action", "en": "All three of her eyes tear up.", "zh": "她的三只眼睛都湿润了。" },
+    { "id": "L1WIN03", "speaker": "zombella", "en": "One more, please. Romance costs more than I thought.", "zh": "请再给我一张。浪漫比我想的要费纸。" }
+  ],
+  "l1_fail": [
+    { "id": "L1FAIL", "speaker": "zombella", "en": "The singles night is starting. I'll go introduce myself to the cake.", "zh": "单身派对开始了。我去和蛋糕自我介绍吧。" }
+  ],
+  "l1_join": [
+    { "id": "JOIN101", "speaker": "morta", "en": "You can spot eyes. Next clients will be pickier.", "zh": "你会认眼睛了。下一批客户会更挑剔。" },
+    { "id": "JOIN102", "speaker": "edgar", "en": "I used to confirm who was beyond help. I'd like something more optimistic.", "zh": "我以前的工作是确认谁没救了。我想做点更乐观的事。" },
+    { "id": "JOIN103", "speaker": "player", "en": "Can you help me find love?", "zh": "你能帮我找到爱情吗？" },
+    { "id": "JOIN104", "speaker": "edgar", "en": "I can help you find what to count. Love is outside my license.", "zh": "我能帮你找到该数什么。爱情不在我的执照范围内。" }
+  ],
+
+  "l2_open": [
+    { "id": "L2OPEN01", "speaker": "calla", "en": "I'd like someone with exactly four ribs showing.", "zh": "我想找一个正好露出四根肋骨的人。" },
+    { "id": "L2OPEN02", "speaker": "player", "en": "Is that… a medical request?", "zh": "这是……医疗需求吗？" },
+    { "id": "L2OPEN03", "speaker": "calla", "en": "A musical one. I played xylophone in the city orchestra.", "zh": "是音乐需求。我在市交响乐团敲木琴。" },
+    { "id": "L2OPEN04", "speaker": "calla", "en": "At our last concert, the xylophone fell off the stage. Halfway through my solo.", "zh": "上一场音乐会，木琴从舞台上掉下去了，就在我独奏到一半的时候。" },
+    { "id": "L2OPEN05", "speaker": "player", "en": "What did you do?", "zh": "那你怎么办？" },
+    { "id": "L2OPEN06", "speaker": "calla", "en": "A man in the front row opened his coat. Four ribs. Perfectly tuned.", "zh": "前排一位先生敞开了外套。四根肋骨，音准完美。" },
+    { "id": "L2OPEN07", "speaker": "calla", "en": "I finished the solo on him. Standing ovation. He said it tickled.", "zh": "我在他身上敲完了独奏。全场起立鼓掌。他说有点痒。" },
+    { "id": "L2OPEN08", "speaker": "player", "en": "And after the concert?", "zh": "音乐会之后呢？" },
+    { "id": "L2OPEN09", "speaker": "calla", "en": "We played every night for a month. Then he joined a marching band in another city.", "zh": "我们每晚都一起演奏，持续了一个月。后来他去了别的城市加入行进乐队。" },
+    { "id": "L2OPEN10", "speaker": "calla", "en": "I don't want him back. I want someone who'll let me make music with them.", "zh": "我不想让他回来。我想找一个愿意和我一起创作音乐的人。" },
+    { "id": "L2OPEN11", "speaker": "player", "en": "So, exactly four ribs.", "zh": "所以，正好四根肋骨。" },
+    { "id": "L2OPEN12", "speaker": "calla", "en": "Four. Three is out of key. Five, I lose count mid-song. Scars don't ring.", "zh": "四根。三根会跑调，五根我会敲到一半数乱。伤疤可敲不响。" }
+  ],
+  "l2_tut": [
+    { "id": "TUT201", "speaker": "edgar", "en": "Count ribs, not scars. Stitches hold things together. Ribs hold a tune.", "zh": "数肋骨，别数伤疤。缝线把东西缝在一起，肋骨才能撑起旋律。" },
+    { "id": "TUT202", "speaker": "edgar", "en": "Necklaces and straps are decoration. Ignore them.", "zh": "项链和背带只是装饰，别管它们。" }
+  ],
+  "l2_chaos": [
+    { "id": "L2CHAOS", "speaker": "calla", "en": "Sorry, I hum when I'm nervous. The notes get everywhere.", "zh": "抱歉，我一紧张就哼歌，音符到处乱飘。" }
+  ],
+  "l2_win_a": [
+    { "id": "L2WIN01", "speaker": "calla", "en": "Three candidates. Would you like to hear what they sound like?", "zh": "三位候选人。想听听他们的声音吗？" }
+  ],
+  "l2_win_b": [
+    { "id": "L2WIN02", "speaker": "player", "en": "That's… actually lovely.", "zh": "这……还真挺好听的。" },
+    { "id": "L2WIN03", "speaker": "calla", "en": "It's the start of a duet. They'll have to write the rest with me.", "zh": "这是二重奏的开头。剩下的要他们和我一起写。" }
+  ],
+  "l2_fail": [
+    { "id": "L2FAIL", "speaker": "calla", "en": "The concert's starting. I'll play solo. I'm used to it.", "zh": "音乐会要开始了。我独奏吧，我习惯了。" }
+  ],
+  "l2_join": [
+    { "id": "JOIN201", "speaker": "morta", "en": "I've found you some help. She's catered forty zombie weddings.", "zh": "我给你找了个帮手。她承办过四十场僵尸婚礼。" },
+    { "id": "JOIN202", "speaker": "player", "en": "Did they all go well?", "zh": "都办得顺利吗？" },
+    { "id": "JOIN203", "speaker": "maggie", "en": "Not one. But everyone got fed.", "zh": "一场都没有。但大家都吃饱了。" },
+    { "id": "JOIN204", "speaker": "player", "en": "What can you do for us?", "zh": "你能为我们做什么？" },
+    { "id": "JOIN205", "speaker": "maggie", "en": "When a client wants to bite you, I hand them a plate first.", "zh": "客户想咬你的时候，我先递给他们一个盘子。" },
+    { "id": "JOIN206", "speaker": "maggie", "en": "Most still remember their table manners.", "zh": "大多数人还记得餐桌礼仪。" }
+  ],
+
+  "l3_open": [
+    { "id": "L3OPEN01", "speaker": "mortimer", "en": "I build coffins. A few years ago, I built one for two.", "zh": "我是做棺材的。几年前，我做了一口双人棺。" },
+    { "id": "L3OPEN02", "speaker": "player", "en": "For you and…?", "zh": "给你和……？" },
+    { "id": "L3OPEN03", "speaker": "mortimer", "en": "My fiancée. One seventy-five. I measured her while she slept.", "zh": "我的未婚妻。一米七五。我趁她睡着时量的。" },
+    { "id": "L3OPEN04", "speaker": "player", "en": "That's either romantic or alarming.", "zh": "这要么很浪漫，要么很吓人。" },
+    { "id": "L3OPEN05", "speaker": "mortimer", "en": "In my trade, it's the same thing.", "zh": "在我这行，这是一回事。" },
+    { "id": "L3OPEN06", "speaker": "mortimer", "en": "She left before I finished the lid. The coffin stayed. Solid oak. Satin lining.", "zh": "棺盖还没做完她就走了。棺材留下了。实心橡木，缎面内衬。" },
+    { "id": "L3OPEN07", "speaker": "player", "en": "And you want someone who fits.", "zh": "所以你想找个尺寸合适的人。" },
+    { "id": "L3OPEN08", "speaker": "mortimer", "en": "Too short, they rattle around all night. Too tall, the lid won't close.", "zh": "太矮了，整晚都在里面晃荡。太高了，盖子合不上。" },
+    { "id": "L3OPEN09", "speaker": "mortimer", "en": "I tried sleeping with my feet out once. My toes still haven't forgiven me.", "zh": "我试过把脚伸出去睡。我的脚趾到现在都没原谅我。" },
+    { "id": "L3OPEN10", "speaker": "player", "en": "So, between one seventy and one eighty.", "zh": "所以，一米七到一米八之间。" },
+    { "id": "L3OPEN11", "speaker": "mortimer", "en": "To the top of the skull. Hair and hats don't count.", "zh": "量到头骨顶。头发和帽子不算。" }
+  ],
+  "l3_tut": [
+    { "id": "TUT301", "speaker": "edgar", "en": "Hold Space. Let go when the line meets the top of the skull. I'll do the filing.", "zh": "按住空格。线碰到头骨顶的时候松开。归档交给我。" }
+  ],
+  "l3_tut_after": [
+    { "id": "TUT302", "speaker": "morta", "en": "Last request. Finish this, and the sign is yours.", "zh": "最后一份委托。完成它，招牌就是你的了。" },
+    { "id": "TUT303", "speaker": "player", "en": "I've got help this time.", "zh": "这次我有帮手了。" }
+  ],
+  "l3_chaos": [
+    { "id": "L3CHAOS", "speaker": "mortimer", "en": "Sorry. When I'm nervous, I start building.", "zh": "抱歉。我一紧张就开始敲敲打打。" }
+  ],
+  "l3_win_a": [
+    { "id": "L3WIN01", "speaker": "mortimer", "en": "Four who fit. Would you do the honors?", "zh": "四位尺寸合适。你来挂上铭牌吧？" }
+  ],
+  "l3_win_b": [
+    { "id": "L3WIN02", "speaker": "player", "en": "Will you make the coffin bigger, just in case?", "zh": "要不要把棺材做大一点，以防万一？" },
+    { "id": "L3WIN03", "speaker": "mortimer", "en": "No. I'll add a door. In case someone wants to leave.", "zh": "不。我会加一扇门。万一有人想离开。" },
+    { "id": "L3WIN04", "speaker": "mortimer", "en": "Or come back.", "zh": "或者想回来。" }
+  ],
+  "l3_fail": [
+    { "id": "L3FAIL", "speaker": "mortimer", "en": "No one fits tonight. I'll sleep diagonally again.", "zh": "今晚没人合适。我又得斜着睡了。" }
+  ],
+
+  "ending_a": [
+    { "id": "END01", "speaker": "morta", "en": "All three shortlists delivered.", "zh": "三份候选名单全部送达。" },
+    { "id": "END02", "speaker": "player", "en": "And the clients are happy?", "zh": "客户们满意吗？" },
+    { "id": "END03", "speaker": "morta", "en": "Nobody came back for a refund. In this business, that's romance.", "zh": "没人回来要求退款。在这行，这就叫浪漫。" },
+    { "id": "END04", "speaker": "edgar", "en": "The staff are still intact too.", "zh": "员工们也都还完好无损。" },
+    { "id": "END05", "speaker": "maggie", "en": "Mostly intact.", "zh": "基本完好。" },
+    { "id": "END05A", "speaker": "action", "cue": "sign", "en": "The trial-opening sign is replaced with the permanent sign.", "zh": "“试营业”的招牌换成了正式招牌。" }
+  ],
+  "ending_b": [
+    { "id": "END06", "speaker": "morta", "en": "From today, you're in charge.", "zh": "从今天起，这里由你负责。" },
+    { "id": "END07", "speaker": "player", "en": "Are you retiring?", "zh": "你要退休了？" },
+    { "id": "END08", "speaker": "morta", "en": "I'm going on a date. You're my matchmaker. I expect a discount.", "zh": "我要去约会了。你是我的红娘。我要打折。" }
+  ],
+
+  "staffroom_tut": [
+    { "id": "STAFF01", "speaker": "morta", "en": "This is the staff room. Edgar works here now.", "zh": "这里是员工休息室。埃德加现在在这儿工作。" },
+    { "id": "STAFF02", "speaker": "edgar", "en": "I pre-check every file before you see it. You'll need fewer in a row.", "zh": "每份档案你看之前我都会先查一遍。你需要连续判断对的次数会更少。" },
+    { "id": "STAFF03", "speaker": "morta", "en": "Pay him Flesh and he'll check even more. Upgrades are permanent.", "zh": "付他血肉，他会查得更多。升级是永久的。" }
+  ],
+
+  "archive_timeout": [
+    { "id": "ARCHTIMEOUT", "speaker": "morta", "en": "Apparently they're being buried. Next.", "zh": "看来他们被埋了。下一个。" }
+  ],
+  "edgar_start": [
+    { "id": "EDGARSTART", "speaker": "edgar", "en": "I've pre-checked a few files. You need fewer to be sure.", "zh": "我预先查过几份档案了。你不用那么多次就能确定。" }
+  ],
+  "maggie_save": [
+    { "id": "MAGGIESAVE", "speaker": "maggie", "en": "This one's on the kitchen.", "zh": "这次算厨房的。" }
+  ]
+}

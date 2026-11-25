@@ -1,0 +1,8 @@
+{
+  "A": {},
+  "B": {
+    "L1": { "AnswerWindowSeconds": 4.0 },
+    "L2": { "AnswerWindowSeconds": 4.0 },
+    "L3": { "AnswerWindowSeconds": 4.0 }
+  }
+}

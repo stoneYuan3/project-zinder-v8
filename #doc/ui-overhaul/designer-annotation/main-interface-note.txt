@@ -1,0 +1,2 @@
+main-interface-notes.png
+Today's Service（员工卡）功能在v7C测试版本中不存在。开发时请在UI上面显示 TBD

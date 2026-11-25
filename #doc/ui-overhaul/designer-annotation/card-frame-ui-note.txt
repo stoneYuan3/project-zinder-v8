@@ -1,0 +1,14 @@
+card-frame-ui-notes.jpg
+
+点击特效 - 
+所有的特效资产遵循如下命名规则：
+combo_vfx_0.png
+combo_vfx_1.png
+combo_vfx_2.png
+...
+
+刚进入combo模式时仅展示card_combo_frame及card_combo_space_key。
+
+在combo模式中，当玩家按space键时，展示combo_vfx_space_key.png並依顺序展示特效资产，最终达成full-combo-frame-example.png的效果
+
+combo模式中玩家需按10次space键，无论资产数量多少，请保证玩家按到第十次时达成full-combo-frame-example.png的效果

@@ -1,0 +1,35 @@
+# ---- Godot ----
+# Editor cache, import cache, C# build intermediates (also holds export_credentials.cfg)
+.godot/
+.import/
+.mono/
+*.translation
+
+# ---- Exported game builds ----
+# Output of "Export Project" (Zinder.exe, .pck, data_* folder) and zipped releases
+export/
+build/
+*.pck
+*.zip
+
+# NOTE: export_presets.cfg is intentionally TRACKED. It only holds the export settings
+# (no passwords or keys - Godot 4 keeps those in .godot/export_credentials.cfg).
+
+# ---- .NET / C# ----
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+*.tmp
+TestResults/
+*.trx
+.vs/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

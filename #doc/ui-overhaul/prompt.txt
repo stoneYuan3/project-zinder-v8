@@ -1,0 +1,10 @@
+I have just received UI and art assets from the designer and I would like to apply those to v7C.
+
+The assets are based on the eye counting gameplay. for anything that doesn't match the height measurements, reuse placeholder assets UI
+
+for now continue using the old assets for the candidates
+
+I have put everything under C:\YUAN\CDM\2026-game-zinder\project-zinder-v7-ab-test\ui-overhaul, /assets is the asset, /designer-annotation include some screenshots with annotations from the designer, /layout-examples shows the desired final outcome
+
+Also, for the combo VFX, leave it for now as i am still waiting for more assets from the designer.
+
