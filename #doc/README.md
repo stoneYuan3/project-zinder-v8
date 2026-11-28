@@ -93,7 +93,7 @@ v8 implements the design in `ZINDER_CDD_V5_1_EN (2).docx` (CDD v5.1).
 |---|---|
 | Portraits | Calla, Mortimer, Edgar and Maggie are procedural figures on a framed card marked "placeholder art". Morta uses `aunt.png`; Zombella uses `ui/client_1.png`. |
 | L2 cards | Procedural torso with a torn-chest window: ribs, stitched scars, a bone-bead necklace and suspender straps. Four base looks. |
-| L3 cards | The V7C sprites (`zombie-1..3.png`) are scaled so the **skull top** sits at the true height. The skull-top line is estimated per sprite in `Art.ZombieSkull` and marked with a faint dotted crown line until art with a flat skull line exists. Hats and tall hair are procedural. |
+| L3 cards | The V7C sprites (`zombie-1..3.png`) are scaled so the **skull top** sits at the true height. The skull-top line is estimated per sprite in `Art.ZombieSkull` and marked with a full-width light green bar (true height ± tolerance) until art with a flat skull line exists. |
 | Goal panels | Procedural for L2 and L3. |
 | Staff room | Uses the reception background with placeholder tables. |
 | Props | Tissue box, mallet, xylophone, nameplate, coffin, folders and sign. |

@@ -102,7 +102,7 @@ public partial class CardView : Control
             default:
                 Art.DrawScale(this, Spec.Level, baseXf);
                 if (ShowBand) Art.DrawBand(this, Spec.HeightCm, Spec.Level.ToleranceCm, 0.5f + 0.5f * Mathf.Sin(_time * 5), baseXf);
-                Art.DrawHeightCandidate(this, Spec.LookId, Spec.HeightCm, Spec.Extra, baseXf);
+                Art.DrawHeightCandidate(this, Spec.LookId, Spec.HeightCm, Spec.Level.ToleranceCm, baseXf);
                 if (MarkerCm is { } cm) Art.DrawMarker(this, cm, MarkerColor, baseXf);
                 break;
         }

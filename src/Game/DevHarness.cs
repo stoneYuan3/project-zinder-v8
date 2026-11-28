@@ -367,7 +367,7 @@ public partial class DevHarness : Node
         await Wrong();
         await Wrong();
         Check("L3: mismeasures are errors (Chaos)", S.Mismeasures >= 3 && S.ChaosTriggers >= 1, $"mis {S.Mismeasures} chaos {S.Chaos}");
-        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order marker speed +30%", Math.Abs(S.MarkerSpeed - 45 * 1.3) < 1e-6, $"{S.MarkerSpeed}");
+        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order marker speed +30%", Math.Abs(S.MarkerSpeed - S.Level.MarkerSpeedCmPerSec * S.Level.ChaosMarkerMultiplier) < 1e-6, $"{S.MarkerSpeed}");
         await Snap("33_l3_rush_order");
         // natural failure: let the clock run out fast
         Engine.TimeScale = 25;

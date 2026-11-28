@@ -196,7 +196,7 @@ public static class Tutorials
     static async Task Level3(GameplayView v, LevelDef l)
     {
         // 1. the scale; height is to the top of the skull
-        var card = CardSpec.Custom(l, 0, 175, HeadExtra.Hat);
+        var card = CardSpec.Custom(l, 0, 175);
         await v.TutShowCard(card);
         v.TutSay("", G.T("tut.l3.scale"));
         await v.TutWaitContinue();

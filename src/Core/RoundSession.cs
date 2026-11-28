@@ -169,7 +169,7 @@ public sealed class RoundSession
         CardTimeLeft = Level.AnswerWindowSeconds;
         Log("card_shown", ("serial", card.Serial), ("look", card.LookId),
             ("true_value", card.Measures ? card.HeightCm : card.TargetCount), ("answer", card.Answer.ToString()),
-            ("direction", card.CorrectDir.ToString()), ("distractors", card.Measures ? (int)card.Extra : card.DistractorCount));
+            ("direction", card.CorrectDir.ToString()), ("distractors", card.Measures ? 0 : card.DistractorCount));
         return card;
     }
 
