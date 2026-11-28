@@ -3,10 +3,12 @@ using Godot;
 namespace Zinder.Game;
 
 /// <summary>
-/// Post-clear desk interactions (GDD II.N): untimed, cannot fail, no Flesh, skippable. Mouse is enabled here.
-/// L1: click the tissue box (a tissue flies to Zombella). L2: drag the mallet onto the xylophone (four notes).
-/// L3: drag the brass nameplate onto the coffin lid. A wrong drop springs the prop back.
-/// Generic shape: one draggable prop (or clickable for L1) and one drop target rect.
+/// Post-clear desk interactions (GDD II.N): untimed, cannot fail, no Flesh, skippable. Mouse / touchpad is enabled here.
+/// Same layout as story dialogue (designer ref: post-level-interaction-ref.png): the framed client in the centre, a
+/// desk band across the bottom with the props on it and the instruction under them.
+/// L1: click the tissue box (a tissue flies to Zombella). L2: drag the mallet onto the xylophone beside it (four
+/// notes). L3: client on the left, coffin lid standing on the right; drag the brass nameplate from the desk onto the
+/// lid. A wrong drop springs the prop back. Generic shape: one draggable prop (or clickable for L1) and one drop target.
 /// </summary>
 public partial class StoryInteraction : Control
 {
@@ -14,7 +16,7 @@ public partial class StoryInteraction : Control
 
     private int _level;
     private TaskCompletionSource<bool>? _tcs;   // true = skipped
-    private Painter _art = null!;
+    private Painter _art = null!, _back = null!;
     private NpcView _client = null!;
     private Label _hint = null!;
     private Button _skip = null!;
@@ -33,26 +35,33 @@ public partial class StoryInteraction : Control
     public Rect2 DevTarget => _target;
     public Vector2 DevGrabPoint => _level == 1 ? TissueBox.GetCenter() : _propPos;
 
-    static readonly Rect2 TissueBox = new(1080, 600, 260, 170);
+    static readonly Rect2 TissueBox = new(830, 720, 260, 170);
+    static readonly Rect2 ClientCentre = new(660, 110, 600, 690);   // = DialogueOverlay
+    static readonly Rect2 ClientLeft = new(120, 110, 600, 690);
+    static readonly Rect2 Coffin = new(1260, 130, 440, 820);
 
     public override void _Ready()
     {
         Size = new Vector2(1920, 1080);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddChild(UiKit.Place(new ColorRect { Color = new Color(0.05f, 0.03f, 0.06f, 0.55f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
-        _client = new NpcView { Framed = true, ShowName = true };
-        UiKit.Place(_client, 120, 150, 560, 760);
+        AddChild(UiKit.Place(new ColorRect { Color = new Color(0, 0, 0, 0.3f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
+        _client = new NpcView { Framed = true, ShowName = false };
+        UiKit.Place(_client, ClientCentre.Position.X, ClientCentre.Position.Y, ClientCentre.Size.X, ClientCentre.Size.Y);
         AddChild(_client);
-        // desk
-        AddChild(UiKit.Place(new Painter { Paint = p => Art.Fill(p, Art.RoundRect(0, 0, p.Size.X, p.Size.Y, 20), new Color(0.3f, 0.18f, 0.14f), new Color(0.12f, 0.08f, 0.06f), 4) }, 700, 820, 1150, 220));
+        // behind the desk (L3 coffin lid), then the desk band, then the props on it
+        _back = new Painter { Paint = PaintBack, Animated = true };
+        UiKit.Place(_back, 0, 0, 1920, 1080);
+        AddChild(_back);
+        AddChild(UiKit.Place(new ColorRect { Color = new Color(0.29f, 0.18f, 0.13f), MouseFilter = MouseFilterEnum.Ignore }, 0, 880, 1920, 200));
         _art = new Painter { Paint = Paint, Animated = true };
         UiKit.Place(_art, 0, 0, 1920, 1080);
         AddChild(_art);
-        _hint = UiKit.Label("", 40, UiKit.Gold, HorizontalAlignment.Center, bold: true);
-        _hint.AddThemeConstantOverride("outline_size", 10);
+        _hint = UiKit.Wrapped("", 36, Colors.White, HorizontalAlignment.Center);
+        _hint.AddThemeFontOverride("font", G.Theme.GetFont("bold", "Fonts"));
+        _hint.AddThemeConstantOverride("outline_size", 8);
         _hint.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.1f));
-        UiKit.Place(_hint, 700, 60, 1150, 70);
+        UiKit.Place(_hint, 160, 990, 1600, 70);
         AddChild(_hint);
         _skip = UiKit.Button("", () => _tcs?.TrySetResult(true), 28, new Vector2(200, 64));
         UiKit.Place(_skip, 1690, 24, 200, 64);
@@ -70,18 +79,20 @@ public partial class StoryInteraction : Control
         _client.Mood = level == 1 ? "cry" : "happy";
         _skip.Text = G.T("dialog.skip");
         _hint.Text = G.T($"interact.l{level}");
+        var client = level == 3 ? ClientLeft : ClientCentre;
+        _client.Position = client.Position;
         switch (level)
         {
             case 1:
-                _target = new Rect2(220, 250, 360, 360);   // the client
+                _target = new Rect2(780, 220, 360, 360);   // the client's face
                 break;
             case 2:
-                _propHome = _propPos = new Vector2(860, 520);
-                _target = new Rect2(1180, 560, 460, 220);
+                _propHome = _propPos = new Vector2(680, 780);   // mallet head, beside the xylophone
+                _target = new Rect2(860, 780, 420, 170);
                 break;
             default:
-                _propHome = _propPos = new Vector2(860, 880);
-                _target = new Rect2(1340, 330, 220, 70);   // nameplate slot on the lid
+                _propHome = _propPos = new Vector2(960, 915);   // nameplate at the desk centre
+                _target = new Rect2(1370, 300, 220, 70);   // slot on the standing lid
                 break;
         }
         Visible = true;
@@ -198,10 +209,14 @@ public partial class StoryInteraction : Control
                 Art.DrawMallet(p, _propPos, _done ? -0.6f : 0, _hover && !_done);
                 break;
             default:
-                var coffin = new Rect2(1210, 180, 480, 860);
-                Art.DrawCoffin(p, coffin, _target, _done, _dragging);
                 if (!_done) Art.DrawNameplate(p, new Rect2(_propPos - new Vector2(110, 35), new Vector2(220, 70)), _hover);
                 break;
         }
+    }
+
+    /// <summary>Behind the desk: the L3 coffin lid standing on the right (the plate shows on it once placed).</summary>
+    private void PaintBack(Painter p)
+    {
+        if (_level == 3) Art.DrawCoffin(p, Coffin, _target, _done, _dragging);
     }
 }

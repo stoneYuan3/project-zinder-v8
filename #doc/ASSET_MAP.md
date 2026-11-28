@@ -25,6 +25,7 @@ Source art lives in `#doc/assets/`; Godot skips that folder (`#doc/.gdignore`). 
 | `cast-edgar.png`, `cast-iris.png`, `cast-mina.png`, `cast-silas.png` (1254x1254) | no | (earlier Level 1 faces) | Replaced by the eye-count portraits; kept in `assets/` for reference. |
 | `eye.svg` (39x39) | yes | The eye with a pupil: drawn into a socket (`Art.DrawEyeTex`) and used for the right-hand reference icon | Imported with `svg/scale=4` and mipmaps so it stays sharp at about 40-55 px. |
 | `portraits.png` | no | n/a | No longer used; the cast art replaced it. |
+| `intro-board.png` (1580x1219) | yes | Tutorial start board (`GameplayView.TutIntro`), all three levels | Shown at 960x741 over the phone with a UI-rendered "Tutorial" / 教程 label; slides in from the left, holds 1 s, slides out right (fades with reduced motion). Design ref: `ui-overhaul/designer-annotation/tutorial-ui-ref*.png`. |
 | `screenshot.png` | reference only | n/a | Look and layout reference: cream phone screen, plum panels, dusty-rose borders, pastel direction pills, aunt on the left. |
 
 ### Counting stays authoritative

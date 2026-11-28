@@ -394,6 +394,10 @@ public partial class DevHarness : Node
             await Frames(2);
         }
         Check("L1 tutorial starts after the story", await Until(() => V.DevInTutorial, 5));
+        Check("tutorial intro board shows", await Until(() => V.DevTutIntro, 2));
+        await Sec(0.9);   // mid-hold (slide-in takes 0.45 s)
+        await Snap("41b_tutorial_intro");
+        Check("tutorial intro board leaves", await Until(() => !V.DevTutIntro, 3));
         await Sec(0.5);
         await Snap("42_tutorial_l1");
         await BotUntil(() => V.DevTutArchiving, 60);

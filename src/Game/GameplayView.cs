@@ -1243,6 +1243,58 @@ public partial class GameplayView : Control
         _tut = new TutState();
     }
 
+    /// <summary>True while the "Tutorial" intro board is on screen (dev harness).</summary>
+    public bool DevTutIntro { get; private set; }
+
+    /// <summary>
+    /// Tutorial start: the pinned intro board with "Tutorial" slides in from the left, stays 1 s, slides out to the
+    /// right (designer ref: tutorial-ui-ref.png). Reduced motion fades it instead.
+    /// </summary>
+    public async Task TutIntro()
+    {
+        const float w = 960, h = 741, x = 480, y = 120;   // intro-board.png 1580x1219, aspect kept, centred on the phone
+        var holder = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        UiKit.Place(holder, ReduceMotion ? x : -w, y, w, h);
+        var tex = Art.TryTex("intro-board.png");
+        if (tex != null)
+            holder.AddChild(UiKit.Place(new TextureRect
+            {
+                Texture = tex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore,
+            }, 0, 0, w, h));
+        else
+        {
+            var panel = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+            panel.AddThemeStyleboxOverride("panel", UiKit.Box(UiKit.Cream, 18, UiKit.Dark, 4));
+            holder.AddChild(UiKit.Place(panel, 0, 60, w, h - 60));
+        }
+        // a little below centre: the tape and pins take the top of the art
+        var label = UiKit.Label(G.T("tut.title"), 150, UiKit.Dark, HorizontalAlignment.Center, bold: true);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        holder.AddChild(UiKit.Place(label, 0, 60, w, h - 60));
+        _stage.AddChild(holder);   // last child: above the tutorial panel and card, below modals
+
+        DevTutIntro = true;
+        G.Sfx.Play(SfxEvent.Popup);
+        var tw = holder.CreateTween();
+        if (ReduceMotion)
+        {
+            holder.Modulate = new Color(1, 1, 1, 0);
+            tw.TweenProperty(holder, "modulate:a", 1f, 0.15);
+            tw.TweenInterval(1.0);
+            tw.TweenProperty(holder, "modulate:a", 0f, 0.15);
+        }
+        else
+        {
+            tw.TweenProperty(holder, "position:x", x, 0.45).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tw.TweenInterval(1.0);
+            tw.TweenProperty(holder, "position:x", 1920f, 0.4).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        }
+        await ToSignal(tw, Tween.SignalName.Finished);
+        holder.QueueFree();
+        DevTutIntro = false;
+    }
+
     /// <summary>Shows a tutorial instruction (speaker + text) in the panel over the left column.</summary>
     public void TutSay(string speaker, string text, string? prompt = null)
     {

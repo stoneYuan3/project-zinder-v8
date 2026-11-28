@@ -184,9 +184,9 @@
   "settings.reset_confirm": { "en": "Erase all progress? Settings are kept.", "zh": "清除所有进度？设置会保留。" },
   "settings.close": { "en": "Close", "zh": "关闭" },
 
-  "interact.l1": { "en": "Click the tissue box to hand Zombella a tissue.", "zh": "点击纸巾盒，给佐贝拉递一张纸巾。" },
-  "interact.l2": { "en": "Drag Calla's mallet onto the xylophone.", "zh": "把卡拉的琴槌拖到木琴上。" },
-  "interact.l3": { "en": "Drag the brass nameplate onto the coffin lid.", "zh": "把铜铭牌拖到棺盖上。" },
+  "interact.l1": { "en": "Use the touchpad to click the tissue box and hand Zombella a tissue.", "zh": "用触控板点击纸巾盒，给佐贝拉递一张纸巾。" },
+  "interact.l2": { "en": "Use the touchpad: press and hold Calla's mallet, drag it onto the xylophone, then let go.", "zh": "用触控板：按住卡拉的琴槌，拖到木琴上，然后松开。" },
+  "interact.l3": { "en": "Use the touchpad: press and hold the brass nameplate, drag it onto the coffin lid, then let go.", "zh": "用触控板：按住铜铭牌，拖到棺盖上，然后松开。" },
 
   "ending.title": { "en": "Main story complete", "zh": "主线故事完成" },
   "ending.body": { "en": "The agency is yours. Thank you for playing ZINDER.", "zh": "婚介所归你了。感谢游玩 ZINDER。" },

@@ -16,6 +16,7 @@ public static class Tutorials
         v.BeginTutorial(level, staff);
         try
         {
+            await v.TutIntro();
             switch (level.Number)
             {
                 case 1: await Level1(v, level, assist); break;
