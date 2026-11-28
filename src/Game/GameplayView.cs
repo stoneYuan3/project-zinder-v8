@@ -70,7 +70,7 @@ public partial class GameplayView : Control
     private Label _bubbleName = null!, _bubbleText = null!;
     private readonly Queue<(string speaker, string text)> _sayQueue = new();
     private double _sayLeft;
-    private PanelContainer _tutPanel = null!;
+    private PanelContainer _tutPanel = null!, _bubblePlate = null!, _tutPlate = null!;
     private Label _tutName = null!, _tutText = null!, _tutPrompt = null!;
 
     // state
@@ -197,8 +197,10 @@ public partial class GameplayView : Control
         UiKit.Place(_bubble, 40, 150, 430, 0);
         var bv = new VBoxContainer();
         _bubble.AddChild(bv);
-        _bubbleName = UiKit.Label("", 22, UiKit.Wine, bold: true);
-        bv.AddChild(_bubbleName);
+        _bubblePlate = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _bubbleName = UiKit.Label("", 22, Colors.White, bold: true);
+        _bubblePlate.AddChild(_bubbleName);
+        bv.AddChild(_bubblePlate);
         _bubbleText = UiKit.Wrapped("", 26, UiKit.PhoneInk);
         _bubbleText.CustomMinimumSize = new Vector2(390, 0);
         bv.AddChild(_bubbleText);
@@ -210,8 +212,10 @@ public partial class GameplayView : Control
         var tv = new VBoxContainer();
         tv.AddThemeConstantOverride("separation", 10);
         _tutPanel.AddChild(tv);
-        _tutName = UiKit.Label("", 24, UiKit.Wine, bold: true);
-        tv.AddChild(_tutName);
+        _tutPlate = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _tutName = UiKit.Label("", 24, Colors.White, bold: true);
+        _tutPlate.AddChild(_tutName);
+        tv.AddChild(_tutPlate);
         _tutText = UiKit.Wrapped("", 30, UiKit.PhoneInk);
         _tutText.CustomMinimumSize = new Vector2(410, 0);
         tv.AddChild(_tutText);
@@ -718,6 +722,7 @@ public partial class GameplayView : Control
         if (_sayQueue.Count == 0) { _bubble.Visible = false; _sayLeft = 0; return; }
         var (speaker, text) = _sayQueue.Dequeue();
         _bubbleName.Text = G.T("speaker." + speaker);
+        _bubblePlate.AddThemeStyleboxOverride("panel", UiKit.SpeakerPlate(speaker, 12));
         _bubbleText.Text = text;
         _bubble.Size = new Vector2(430, 0);
         _bubble.Visible = !_tutPanel.Visible;
@@ -1242,6 +1247,8 @@ public partial class GameplayView : Control
     public void TutSay(string speaker, string text, string? prompt = null)
     {
         _tutName.Text = speaker == "" ? G.T("tut.title") : G.T("speaker." + speaker);
+        _tutPlate.AddThemeStyleboxOverride("panel",
+            speaker == "" ? UiKit.Box(UiKit.PhoneDim, 14, UiKit.Frame, 2, 12) : UiKit.SpeakerPlate(speaker, 12));
         _tutText.Text = text;
         _tutPrompt.Text = prompt ?? "";
         _tutPanel.Size = new Vector2(460, 0);

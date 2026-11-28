@@ -26,6 +26,21 @@ public static class UiKit
     public static readonly Color BadDark = new(0.75f, 0.14f, 0.16f);
     public static readonly Color ChaosDark = new(0.78f, 0.36f, 0.04f);
 
+    /// <summary>Name plate color per speaker, so players can tell who is talking at a glance. All keep white bold text
+    /// readable (contrast ≥ 5:1); the name itself stays the primary cue (GDD III.C).</summary>
+    public static Color SpeakerColor(string speaker) => speaker switch
+    {
+        "player" => new Color(0.24f, 0.33f, 0.55f),     // slate blue
+        "zombella" => new Color(0.55f, 0.2f, 0.6f),     // violet
+        "calla" => new Color(0.08f, 0.45f, 0.45f),      // teal
+        "mortimer" => new Color(0.52f, 0.33f, 0.12f),   // bronze
+        "edgar" => new Color(0.2f, 0.42f, 0.22f),       // forest green
+        "maggie" => new Color(0.72f, 0.3f, 0.08f),      // burnt orange
+        _ => Wine,                                      // morta and anyone else
+    };
+
+    public static StyleBoxFlat SpeakerPlate(string speaker, int pad) => Box(SpeakerColor(speaker), 14, Frame, 2, pad);
+
     public static GameRoot G => GameRoot.I;
 
     public static StyleBoxFlat Box(Color bg, int radius = 18, Color? border = null, int borderW = 0, int pad = 16)
