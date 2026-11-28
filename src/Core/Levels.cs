@@ -10,9 +10,6 @@ public enum ItemKind
     SuspenderStrap,  // L2 distractor: suspender straps
 }
 
-/// <summary>L3 decorations above the skull. They never count toward height.</summary>
-public enum HeadExtra { None, Hat, TallHair }
-
 /// <summary>Per-level Chaos effect (GDD II.H / II.K).</summary>
 public enum ChaosEffect { Petals, MusicNotes, RushOrder }
 
@@ -83,7 +80,7 @@ public sealed record LevelDef
     public double ToleranceCm { get; init; } = 4.0;
     public int ScaleMinCm { get; init; } = 140;
     public int ScaleMaxCm { get; init; } = 210;
-    public double MarkerSpeedCmPerSec { get; init; } = 45.0;
+    public double MarkerSpeedCmPerSec { get; init; } = 60.0;
     public (int min, int max) BelowBand { get; init; }
     public (int min, int max) InBand { get; init; }
     public (int min, int max) AboveBand { get; init; }
@@ -147,7 +144,7 @@ public static class Levels
             Number = 3, NarrativeId = "NAR_MORTIMER", ClientId = "mortimer", Mechanic = Mechanic.RangeMeasure,
             MainSeconds = 180, ArchiveGoal = 4,
             Chaos = ChaosEffect.RushOrder, ChaosSeconds = 4, ChaosMarkerMultiplier = 1.3,
-            RangeMin = 170, RangeMax = 180, ToleranceCm = 4, ScaleMinCm = 140, ScaleMaxCm = 210, MarkerSpeedCmPerSec = 45,
+            RangeMin = 170, RangeMax = 180, ToleranceCm = 4, ScaleMinCm = 140, ScaleMaxCm = 210, MarkerSpeedCmPerSec = 60,
             BelowBand = (150, 165), InBand = (171, 179), AboveBand = (185, 200),
             LookIds = new[] { 0, 1, 2 },                                   // assets/zombie-{look+1}.png
             TruePool = Pool("tc.l3.", new[] { 0, 1, 2, 0, 1, 2 }),

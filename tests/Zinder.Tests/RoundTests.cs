@@ -280,13 +280,13 @@ public class AnswerWindowTests
 public class MeasureTests
 {
     [Fact]
-    public void Marker_rises_at_45_and_clamps_at_top()
+    public void Marker_rises_at_60_and_clamps_at_top()
     {
         var s = T.Session(3);
         T.Ready(s);
         s.BeginMeasure();
-        s.Tick(1.0);
-        Assert.Equal(185, s.MarkerCm, 3);
+        s.Tick(0.5);
+        Assert.Equal(170, s.MarkerCm, 3);
         s.Tick(0.5);
         s.Tick(0.5);
         Assert.Equal(210, s.MarkerCm, 3);
@@ -338,7 +338,7 @@ public class MeasureTests
         T.Ready(s);
         s.BeginMeasure();
         s.Tick(0.5);
-        Assert.Equal(140 + 45 * 1.3 * 0.5, s.MarkerCm, 3);
+        Assert.Equal(140 + 60 * 1.3 * 0.5, s.MarkerCm, 3);
     }
 
     [Fact]
@@ -351,7 +351,6 @@ public class MeasureTests
         {
             var c = deck.Next();
             Assert.True(Math.Abs(c.HeightCm - l.RangeMin) >= 1 && Math.Abs(c.HeightCm - l.RangeMax) >= 1, $"{c.HeightCm}");
-            if (i < GameConfig.EasyCardCount) Assert.Equal(HeadExtra.None, c.Extra);
         }
     }
 }

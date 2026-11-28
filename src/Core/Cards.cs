@@ -20,8 +20,6 @@ public sealed class CardSpec
     public IReadOnlyList<ItemPlacement> Items { get; init; } = Array.Empty<ItemPlacement>();
     /// <summary>Height levels: true height in cm (to the top of the skull).</summary>
     public int HeightCm { get; init; }
-    /// <summary>Height levels: hat or tall hair above the skull (never counts).</summary>
-    public HeadExtra Extra { get; init; }
 
     public int LevelNumber => Level.Number;
     public Mechanic Mechanic => Level.Mechanic;
@@ -34,7 +32,7 @@ public sealed class CardSpec
 
     /// <summary>Full visual identity used for "avoid recent identical card".</summary>
     public string Signature => Measures
-        ? $"{LookId}:{HeightCm}:{(int)Extra}"
+        ? $"{LookId}:{HeightCm}"
         : LookId + ":" + string.Join(",", Items.OrderBy(i => i.Kind).ThenBy(i => i.Slot).Select(i => $"{(int)i.Kind}@{i.Slot}"));
 
     /// <summary>A counting card with the given items (tutorials / tests).</summary>
@@ -42,8 +40,8 @@ public sealed class CardSpec
         new() { Serial = -1, Level = level, LookId = lookId, Items = items.ToList() };
 
     /// <summary>A height card with the given height (tutorials / tests).</summary>
-    public static CardSpec Custom(LevelDef level, int lookId, int heightCm, HeadExtra extra = HeadExtra.None) =>
-        new() { Serial = -1, Level = level, LookId = lookId, HeightCm = heightCm, Extra = extra };
+    public static CardSpec Custom(LevelDef level, int lookId, int heightCm) =>
+        new() { Serial = -1, Level = level, LookId = lookId, HeightCm = heightCm };
 
     /// <summary>Generation order (GDD II.D): answer -> count -> base character (caller) -> layout -> distractors.</summary>
     public static CardSpec Make(LevelDef level, int serial, int lookId, Answer answer, bool easy, Random rng)
@@ -52,8 +50,7 @@ public sealed class CardSpec
         {
             var (min, max) = level.HeightBand(answer);
             int h = rng.Next(min, max + 1);
-            var extra = easy ? HeadExtra.None : rng.Next(4) switch { 0 => HeadExtra.Hat, 1 => HeadExtra.TallHair, _ => HeadExtra.None };
-            return new CardSpec { Serial = serial, Level = level, LookId = lookId, HeightCm = h, Extra = extra };
+            return new CardSpec { Serial = serial, Level = level, LookId = lookId, HeightCm = h };
         }
         return new CardSpec { Serial = serial, Level = level, LookId = lookId, Items = CardLayout.Build(level, level.CountFor(answer), easy, rng) };
     }

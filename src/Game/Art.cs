@@ -434,7 +434,7 @@ public static class Art
     /// <summary>
     /// Top of the skull under the hair (source y), head centre x and head half-width, estimated from the art.
     /// Height is measured to the skull top (GDD: hair and hats don't count). The final art should have a flat skull
-    /// line; until then a faint crown line marks it on the card.
+    /// line; until then a light green allowance bar (true height ± tolerance) marks it on the card.
     /// </summary>
     static readonly Vector3[] ZombieSkull = { new(55, 235, 105), new(55, 245, 100), new(50, 265, 95) };
 
@@ -442,15 +442,15 @@ public static class Art
 
     /// <summary>
     /// Draws an L3 candidate whose skull top is exactly at <see cref="HeightRules.CardY"/>(heightCm) and soles on the
-    /// floor line, plus a hat or tall hair above the skull (never counts). Falls back to a silhouette of the same height.
+    /// floor line, and a full-width light green bar over the measurement allowance (heightCm ± toleranceCm): a release
+    /// inside the bar counts as correct. Falls back to a silhouette of the same height.
     /// </summary>
-    public static void DrawHeightCandidate(CanvasItem ci, int lookId, int heightCm, HeadExtra extra, Transform2D xf)
+    public static void DrawHeightCandidate(CanvasItem ci, int lookId, int heightCm, double toleranceCm, Transform2D xf)
     {
         float skullY = HeightRules.CardY(heightCm), floorY = HeightRules.FloorY;
         float cx = CardSize.X / 2 + 20;   // a little right of centre, clear of the scale
         ci.DrawSetTransformMatrix(xf);
         var tex = ZombieTex(lookId);
-        float headX = cx, headHalf = 34;
         if (tex != null)
         {
             int i = lookId % ZombieBounds.Length;
@@ -459,27 +459,12 @@ public static class Art
             float k = (floorY - skullY) / (bb.End.Y - sk.X);
             var pos = new Vector2(cx - (bb.Position.X + bb.Size.X / 2) * k, floorY - bb.End.Y * k);
             ci.DrawTextureRect(tex, new Rect2(pos, tex.GetSize() * k), false);
-            headX = pos.X + sk.Y * k;
-            headHalf = sk.Z * k;
         }
         else DrawSilhouette(ci, new Vector2(cx, floorY), floorY - skullY, new Color(0.55f, 0.5f, 0.62f));
 
-        // Decorations above the skull (hat / tall hair) never count toward height.
-        switch (extra)
-        {
-            case HeadExtra.Hat:
-                Fill(ci, RoundRect(headX - headHalf * 1.1f, skullY - 8, headX + headHalf * 1.1f, skullY + 2, 4), new Color(0.12f, 0.1f, 0.14f), Outline, 2);
-                Fill(ci, Rect(headX - headHalf * 0.6f, skullY - 52, headX + headHalf * 0.6f, skullY - 6), new Color(0.15f, 0.12f, 0.18f), Outline, 2);
-                Fill(ci, Rect(headX - headHalf * 0.6f, skullY - 22, headX + headHalf * 0.6f, skullY - 14), new Color(0.75f, 0.15f, 0.3f));
-                break;
-            case HeadExtra.TallHair:
-                Fill(ci, Ellipse(new Vector2(headX, skullY - 26), headHalf * 0.55f, 34), new Color(0.95f, 0.4f, 0.7f), Outline, 2);
-                Fill(ci, Ellipse(new Vector2(headX + 6, skullY - 46), headHalf * 0.35f, 18), new Color(0.98f, 0.55f, 0.8f), Outline, 2);
-                break;
-        }
-        // Crown line: a short, faint dotted line across the head at the skull top (placeholder for flat-skull art).
-        for (float x = headX - headHalf; x < headX + headHalf; x += 9)
-            ci.DrawLine(new Vector2(x, skullY), new Vector2(Mathf.Min(x + 4, headX + headHalf), skullY), new Color(1, 1, 1, 0.75f), 2, true);
+        // Allowance bar: true height ± tolerance across the whole card (and the scale drawn underneath it).
+        float y0 = HeightRules.CardY(heightCm + toleranceCm), y1 = HeightRules.CardY(heightCm - toleranceCm);
+        ci.DrawRect(new Rect2(0, y0, CardSize.X, y1 - y0), new Color(0.55f, 0.95f, 0.55f, 0.5f));
         ResetXf(ci);
     }
 
@@ -494,8 +479,8 @@ public static class Art
     }
 
     /// <summary>
-    /// The height scale on the card's left edge (scale min..max, ticks every 5 cm, labels every 10) with the client's
-    /// range marked in green on the scale itself.
+    /// The height scale on the card's left edge (scale min..max, ticks every 5 cm, labels every 10). The client's range
+    /// is deliberately not marked.
     /// </summary>
     public static void DrawScale(CanvasItem ci, LevelDef level, Transform2D xf)
     {
@@ -503,8 +488,6 @@ public static class Art
         var font = GameRoot.I.Theme.GetFont("bold", "Fonts");
         float top = HeightRules.CardY(level.ScaleMaxCm), bottom = HeightRules.CardY(level.ScaleMinCm);
         Fill(ci, RoundRect(2, top - 12, 58, bottom + 12, 8), new Color(0.98f, 0.9f, 0.62f, 0.92f), Outline, 2);
-        float ry0 = HeightRules.CardY(level.RangeMax), ry1 = HeightRules.CardY(level.RangeMin);
-        ci.DrawRect(new Rect2(48, ry0, 10, ry1 - ry0), new Color(0.16f, 0.55f, 0.3f));
         for (int cm = level.ScaleMinCm; cm <= level.ScaleMaxCm; cm += 5)
         {
             float y = HeightRules.CardY(cm);

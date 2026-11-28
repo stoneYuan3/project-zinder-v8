@@ -212,7 +212,7 @@
   "tut.l2.compare": { "en": "Gold rings: ribs (count these). Red rings: scars, the bone necklace and straps (ignore).", "zh": "金圈：肋骨（要数）。红圈：伤疤、骨头项链和背带（忽略）。" },
   "tut.l2.practice1": { "en": "4 ribs and a scar. Scars don't count, so this is exactly 4.", "zh": "4根肋骨加一道伤疤。伤疤不算，所以正好4根。" },
   "tut.l2.practice2": { "en": "5 ribs: too many.", "zh": "5根肋骨：太多了。" },
-  "tut.l3.scale": { "en": "The scale on the left measures height to the top of the skull (the dotted line on the head). Hats and hair don't count.", "zh": "左边的刻度尺量到头骨顶（头上的虚线）。帽子和头发不算。" },
+  "tut.l3.scale": { "en": "The scale on the left measures height to the top of the skull (the green bar). Hair doesn't count.", "zh": "左边的刻度尺量到头骨顶（绿色条）。头发不算。" },
   "tut.l3.slow": { "en": "Slow practice: hold SPACE, the line rises. Release inside the glowing band.", "zh": "慢速练习：按住空格，线会上升。在发光区域内松开。" },
   "tut.l3.hold_longer": { "en": "Hold SPACE a little longer.", "zh": "按住空格久一点。" },
   "tut.l3.missed": { "en": "Outside the band. Try again.", "zh": "不在区域内。再试一次。" },
