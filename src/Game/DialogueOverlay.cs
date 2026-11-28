@@ -134,6 +134,7 @@ public partial class DialogueOverlay : Control
         string name = line.IsAction ? "" : G.T("speaker." + line.Speaker);
         _nameplate.Visible = name != "";
         _name.Text = name;
+        _nameplate.AddThemeStyleboxOverride("panel", UiKit.SpeakerPlate(line.Speaker, 22));
         _text.Text = line.IsAction ? "— " + line.Text(G.Lang) + " —" : line.Text(G.Lang);
         _text.AddThemeColorOverride("font_color", line.IsAction ? UiKit.InkDim : UiKit.Ink);
         _text.HorizontalAlignment = line.IsAction ? HorizontalAlignment.Center : HorizontalAlignment.Left;
