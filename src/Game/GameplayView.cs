@@ -70,8 +70,13 @@ public partial class GameplayView : Control
     private Label _bubbleName = null!, _bubbleText = null!;
     private readonly Queue<(string speaker, string text)> _sayQueue = new();
     private double _sayLeft;
-    private PanelContainer _tutPanel = null!, _bubblePlate = null!, _tutPlate = null!;
-    private Label _tutName = null!, _tutText = null!, _tutPrompt = null!;
+    private PanelContainer _bubblePlate = null!, _tutPlate = null!;
+    // tutorial dialogue: same look as story dialogue, kept below the card (card frame ends at y 874)
+    private Control _tutPanel = null!;
+    private Label _tutName = null!;
+    private RichTextLabel _tutText = null!;
+    private string _tutLine = "";
+    private string? _tutHint;
 
     // state
     private bool _cardReady;
@@ -206,22 +211,22 @@ public partial class GameplayView : Control
         bv.AddChild(_bubbleText);
         _stage.AddChild(_bubble);
 
-        _tutPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _tutPanel.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Cream, 0.98f), 22, UiKit.Gold, 4, 22));
-        UiKit.Place(_tutPanel, 24, 140, 460, 0);
-        var tv = new VBoxContainer();
-        tv.AddThemeConstantOverride("separation", 10);
-        _tutPanel.AddChild(tv);
-        _tutPlate = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        _tutName = UiKit.Label("", 24, Colors.White, bold: true);
+        _tutPanel = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore, Visible = false }, 0, 0, 1920, 1080);
+        var tutBox = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+        tutBox.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(UiKit.Panel, 1f), 24, UiKit.Frame, 3));   // DialogueOverlay look, opaque over the HUD
+        _tutPanel.AddChild(UiKit.Place(tutBox, 160, 884, 1600, 186));
+        _tutText = new RichTextLabel { BbcodeEnabled = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore };
+        _tutText.AddThemeFontSizeOverride("normal_font_size", 32);
+        _tutText.AddThemeFontSizeOverride("bold_font_size", 32);
+        _tutText.AddThemeFontOverride("bold_font", G.Theme.GetFont("bold", "Fonts"));
+        _tutText.AddThemeColorOverride("default_color", UiKit.Ink);
+        _tutPanel.AddChild(UiKit.Place(_tutText, 200, 902, 1520, 124));
+        _tutPlate = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _tutName = UiKit.Label("", 32, Colors.White, HorizontalAlignment.Left, bold: true);
         _tutPlate.AddChild(_tutName);
-        tv.AddChild(_tutPlate);
-        _tutText = UiKit.Wrapped("", 30, UiKit.PhoneInk);
-        _tutText.CustomMinimumSize = new Vector2(410, 0);
-        tv.AddChild(_tutText);
-        _tutPrompt = UiKit.Label("", 22, UiKit.PhoneDim, HorizontalAlignment.Right, bold: true);
-        tv.AddChild(_tutPrompt);
+        _tutPanel.AddChild(UiKit.Place(_tutPlate, 190, 836, 360, 64));
         _stage.AddChild(_tutPanel);
+        _stage.MoveChild(_tutPanel, _feedback.GetIndex());   // feedback ("Correct!") stays readable on top of the box
     }
 
     private static Label AddLabel(Control parent, float x, float y, float w, float h, int size, Color color,
@@ -1296,22 +1301,36 @@ public partial class GameplayView : Control
     }
 
     /// <summary>Shows a tutorial instruction (speaker + text) in the panel over the left column.</summary>
-    public void TutSay(string speaker, string text, string? prompt = null)
+    public void TutSay(string speaker, string text, string? hint = null)
     {
         _tutName.Text = speaker == "" ? G.T("tut.title") : G.T("speaker." + speaker);
         _tutPlate.AddThemeStyleboxOverride("panel",
-            speaker == "" ? UiKit.Box(UiKit.PhoneDim, 14, UiKit.Frame, 2, 12) : UiKit.SpeakerPlate(speaker, 12));
-        _tutText.Text = text;
-        _tutPrompt.Text = prompt ?? "";
-        _tutPanel.Size = new Vector2(460, 0);
+            speaker == "" ? UiKit.Box(UiKit.PhoneDim, 14, UiKit.Frame, 2, 22) : UiKit.SpeakerPlate(speaker, 22));
+        _tutLine = text;
+        _tutHint = hint;
+        RenderTut();
         _tutPanel.Visible = true;
         _bubble.Visible = false;
     }
 
-    public void TutSayLine(string lineId, string? prompt = null)
+    /// <summary>Replaces the keyboard hint shown after the current tutorial line (null = none).</summary>
+    public void TutHint(string? hint)
+    {
+        _tutHint = hint;
+        RenderTut();
+    }
+
+    /// <summary>The line, then the keyboard hint in bold gold right after the end of the sentence.</summary>
+    private void RenderTut()
+    {
+        static string Esc(string s) => s.Replace("[", "[lb]");
+        _tutText.Text = Esc(_tutLine) + (string.IsNullOrEmpty(_tutHint) ? "" : $"  [b][color=#{UiKit.Gold.ToHtml(false)}]{Esc(_tutHint)}[/color][/b]");
+    }
+
+    public void TutSayLine(string lineId, string? hint = null)
     {
         var l = G.Story.Line(lineId);
-        if (l != null) TutSay(l.Speaker, l.Text(G.Lang), prompt);
+        if (l != null) TutSay(l.Speaker, l.Text(G.Lang), hint);
     }
 
     public void TutGuide(SwipeDir? d) => _guide = d;
@@ -1340,10 +1359,10 @@ public partial class GameplayView : Control
 
     public async Task TutWaitContinue()
     {
-        _tutPrompt.Text = G.T("tut.continue");
+        TutHint(G.T("tut.hint.next"));
         await TutWaitKey(k => k is Key.Enter or Key.KpEnter or Key.Space);
         G.Sfx.Play(SfxEvent.DialogueAdvance);
-        _tutPrompt.Text = "";
+        TutHint(null);
     }
 
     public static SwipeDir DirOf(Key k) => k switch
