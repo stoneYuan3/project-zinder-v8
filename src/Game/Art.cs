@@ -90,7 +90,6 @@ public static class Art
 
     /// <summary>
     /// Draws one item as a stand-alone icon (target reference, tutorials, eyes on procedural faces).
-    /// On rib cards the items are drawn in place by <see cref="DrawRibItems"/> instead.
     /// </summary>
     public static void DrawItem(CanvasItem ci, ItemKind kind, Vector2 center, float scale, float rotDeg = 0,
         bool flip = false, bool highlight = false, Transform2D? parent = null)
@@ -110,11 +109,6 @@ public static class Art
                 else Eye(ci, false, lw);
                 break;
             case ItemKind.Rib: RibShape(ci, 70, 0); break;
-            case ItemKind.Scar: ScarShape(ci, 34); break;
-            case ItemKind.RibNecklace: NecklaceShape(ci, 60); break;
-            case ItemKind.SuspenderStrap:
-                StrapShape(ci, new Rect2(-12, -40, 24, 80));
-                break;
         }
         if (highlight)
         {
@@ -380,94 +374,6 @@ public static class Art
         ResetXf(ci);
     }
 
-    /// <summary>Draws a rib card's items in place (same item list the rules count).</summary>
-    public static void DrawRibItems(CanvasItem ci, IReadOnlyList<ItemPlacement> items, Transform2D xf, bool highlightRibs = false, bool highlightOthers = false)
-    {
-        foreach (var it in items)
-        {
-            switch (it.Kind)
-            {
-                case ItemKind.Rib:
-                {
-                    var c = SlotCenter(2, it.Slot);
-                    ci.DrawSetTransformMatrix(xf * new Transform2D(Mathf.DegToRad(it.RotationDeg), new Vector2(it.Flip ? -1 : 1, 1), 0, c));
-                    RibShape(ci, ChestWindow.Size.X / 2 - 22, 0);
-                    if (highlightRibs) ci.DrawArc(Vector2.Zero, 74, 0, Mathf.Tau, 36, HighlightColor, 4, true);
-                    break;
-                }
-                case ItemKind.Scar:
-                    ci.DrawSetTransformMatrix(xf * new Transform2D(Mathf.DegToRad(it.RotationDeg + 90), ScarSpots[it.Slot % ScarSpots.Length]));
-                    ScarShape(ci, 34);
-                    if (highlightOthers) ci.DrawArc(Vector2.Zero, 42, 0, Mathf.Tau, 28, UiKit.Bad, 4, true);
-                    break;
-                case ItemKind.RibNecklace:
-                    ci.DrawSetTransformMatrix(xf * new Transform2D(0, new Vector2(210, 166)));
-                    NecklaceShape(ci, 54);
-                    if (highlightOthers) ci.DrawArc(new Vector2(0, 18), 64, 0, Mathf.Tau, 28, UiKit.Bad, 4, true);
-                    break;
-                case ItemKind.SuspenderStrap:
-                    ci.DrawSetTransformMatrix(xf);
-                    StrapShape(ci, new Rect2(76, 170, 22, 410));
-                    StrapShape(ci, new Rect2(322, 170, 22, 410));
-                    if (highlightOthers)
-                    {
-                        ci.DrawRect(new Rect2(70, 170, 34, 400), UiKit.Bad, false, 4);
-                        ci.DrawRect(new Rect2(316, 170, 34, 400), UiKit.Bad, false, 4);
-                    }
-                    break;
-            }
-        }
-        ResetXf(ci);
-    }
-
-    // ---------- L3: full-body candidates, scale and marker ----------
-
-    static readonly string[] ZombieFiles = { "zombie-1.png", "zombie-2.png", "zombie-3.png" };
-
-    /// <summary>Visible bounds (alpha &gt; 40) of each sprite in source pixels; the bottom edge is the soles.</summary>
-    static readonly Rect2[] ZombieBounds =
-    {
-        new(15, 9, 559, 1006),    // zombie-1: 580x1024
-        new(20, 8, 468, 1007),    // zombie-2: 520x1024
-        new(9, 6, 479, 1011),     // zombie-3: 488x1024
-    };
-    /// <summary>
-    /// Top of the skull under the hair (source y), head centre x and head half-width, estimated from the art.
-    /// Height is measured to the skull top (GDD: hair and hats don't count). The final art should have a flat skull
-    /// line; until then a light green allowance bar (true height ± tolerance) marks it on the card.
-    /// </summary>
-    static readonly Vector3[] ZombieSkull = { new(55, 235, 105), new(55, 245, 100), new(50, 265, 95) };
-
-    static Texture2D? ZombieTex(int lookId) => TryTex(ZombieFiles[lookId % ZombieFiles.Length]);
-
-    /// <summary>
-    /// Draws an L3 candidate whose skull top is exactly at <see cref="HeightRules.CardY"/>(heightCm) and soles on the
-    /// floor line, and a full-width light green bar over the measurement allowance (heightCm ± toleranceCm): a release
-    /// inside the bar counts as correct. Falls back to a silhouette of the same height.
-    /// </summary>
-    public static void DrawHeightCandidate(CanvasItem ci, int lookId, int heightCm, double toleranceCm, Transform2D xf)
-    {
-        float skullY = HeightRules.CardY(heightCm), floorY = HeightRules.FloorY;
-        float cx = CardSize.X / 2 + 20;   // a little right of centre, clear of the scale
-        ci.DrawSetTransformMatrix(xf);
-        var tex = ZombieTex(lookId);
-        if (tex != null)
-        {
-            int i = lookId % ZombieBounds.Length;
-            var bb = ZombieBounds[i];
-            var sk = ZombieSkull[i];
-            float k = (floorY - skullY) / (bb.End.Y - sk.X);
-            var pos = new Vector2(cx - (bb.Position.X + bb.Size.X / 2) * k, floorY - bb.End.Y * k);
-            ci.DrawTextureRect(tex, new Rect2(pos, tex.GetSize() * k), false);
-        }
-        else DrawSilhouette(ci, new Vector2(cx, floorY), floorY - skullY, new Color(0.55f, 0.5f, 0.62f));
-
-        // Allowance bar: true height ± tolerance across the whole card (and the scale drawn underneath it).
-        float y0 = HeightRules.CardY(heightCm + toleranceCm), y1 = HeightRules.CardY(heightCm - toleranceCm);
-        ci.DrawRect(new Rect2(0, y0, CardSize.X, y1 - y0), new Color(0.55f, 0.95f, 0.55f, 0.5f));
-        ResetXf(ci);
-    }
-
     /// <summary>Simple standing figure whose head top is exactly <paramref name="height"/> above <paramref name="feet"/>.</summary>
     public static void DrawSilhouette(CanvasItem ci, Vector2 feet, float height, Color col)
     {
@@ -476,57 +382,6 @@ public static class Art
         Fill(ci, RoundRect(feet.X - height * 0.14f, feet.Y - height + head * 2.05f, feet.X + height * 0.14f, feet.Y - height * 0.42f, head * 0.5f), col, Outline, 2);
         Fill(ci, RoundRect(feet.X - height * 0.12f, feet.Y - height * 0.44f, feet.X - height * 0.02f, feet.Y, head * 0.3f), col, Outline, 2);
         Fill(ci, RoundRect(feet.X + height * 0.02f, feet.Y - height * 0.44f, feet.X + height * 0.12f, feet.Y, head * 0.3f), col, Outline, 2);
-    }
-
-    /// <summary>
-    /// The height scale on the card's left edge (scale min..max, ticks every 5 cm, labels every 10). The client's range
-    /// is deliberately not marked.
-    /// </summary>
-    public static void DrawScale(CanvasItem ci, LevelDef level, Transform2D xf)
-    {
-        ci.DrawSetTransformMatrix(xf);
-        var font = GameRoot.I.Theme.GetFont("bold", "Fonts");
-        float top = HeightRules.CardY(level.ScaleMaxCm), bottom = HeightRules.CardY(level.ScaleMinCm);
-        Fill(ci, RoundRect(2, top - 12, 58, bottom + 12, 8), new Color(0.98f, 0.9f, 0.62f, 0.92f), Outline, 2);
-        for (int cm = level.ScaleMinCm; cm <= level.ScaleMaxCm; cm += 5)
-        {
-            float y = HeightRules.CardY(cm);
-            bool major = cm % 10 == 0;
-            ci.DrawLine(new Vector2(46 - (major ? 14 : 7), y), new Vector2(46, y), Outline, 2, true);
-            if (major) ci.DrawString(font, new Vector2(4, y + 5), cm.ToString(), HorizontalAlignment.Left, -1, 13, Outline);
-        }
-        // faint floor line under the feet
-        ci.DrawLine(new Vector2(70, HeightRules.FloorY + 1), new Vector2(CardSize.X - 24, HeightRules.FloorY + 1), new Color(0.45f, 0.36f, 0.42f, 0.45f), 2, true);
-        ResetXf(ci);
-    }
-
-    /// <summary>The measuring marker: a line across the card at <paramref name="cm"/>, a pointer on the scale and its value.</summary>
-    public static void DrawMarker(CanvasItem ci, double cm, Color col, Transform2D xf, bool showValue = true)
-    {
-        ci.DrawSetTransformMatrix(xf);
-        float y = HeightRules.CardY(cm);
-        ci.DrawLine(new Vector2(58, y), new Vector2(CardSize.X - 6, y), new Color(col, 0.9f), 4, true);
-        ci.DrawColoredPolygon(new[] { new Vector2(58, y), new Vector2(76, y - 10), new Vector2(76, y + 10) }, col);
-        if (showValue)
-        {
-            var font = GameRoot.I.Theme.GetFont("bold", "Fonts");
-            string s = GameRoot.I.F("measure.cm", Math.Round(cm));
-            float w = font.GetStringSize(s, HorizontalAlignment.Left, -1, 22).X + 16;
-            float x = CardSize.X - w - 6, ty = Mathf.Clamp(y - 34, 2, CardSize.Y - 34);
-            Fill(ci, RoundRect(x, ty, x + w, ty + 30, 8), col);
-            ci.DrawString(font, new Vector2(x + 8, ty + 23), s, HorizontalAlignment.Left, -1, 22, Colors.White);
-        }
-        ResetXf(ci);
-    }
-
-    /// <summary>Tutorial only: the glowing band (true height ± tolerance) where a release counts.</summary>
-    public static void DrawBand(CanvasItem ci, int trueCm, double tol, float pulse, Transform2D xf)
-    {
-        ci.DrawSetTransformMatrix(xf);
-        float y0 = HeightRules.CardY(trueCm + tol), y1 = HeightRules.CardY(trueCm - tol);
-        ci.DrawRect(new Rect2(58, y0, CardSize.X - 64, y1 - y0), new Color(0.3f, 0.95f, 0.45f, 0.22f + 0.15f * pulse));
-        ci.DrawRect(new Rect2(58, y0, CardSize.X - 64, y1 - y0), new Color(0.2f, 0.7f, 0.35f), false, 2);
-        ResetXf(ci);
     }
 
     /// <summary>Measuring tape icon: a vertical ruler with cm ticks.</summary>

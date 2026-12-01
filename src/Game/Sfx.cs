@@ -30,6 +30,9 @@ public enum SfxEvent
     // story
     Clear, Fail, Interaction, Ending, Knock, Note1, Note2, Note3, Note4,
     Countdown,
+    // CDD V5.2 story / UI hooks
+    Doorbell, DoorCrash, Wipe, Knuckle, PureTone, TapeMeasure, Cough, Hammer, Stamp, Hum1, Hum2, Bark, Duet,
+    SignSlap, StaffSlide, Heartbeat,
 }
 
 public partial class Sfx : Node
@@ -87,6 +90,22 @@ public partial class Sfx : Node
         Def(SfxEvent.Note3, 784, 784, 0.35);
         Def(SfxEvent.Note4, 1046, 1046, 0.45);
         Def(SfxEvent.Countdown, 440, 440, 0.1);
+        Def(SfxEvent.Doorbell, 988, 784, 0.5);
+        Def(SfxEvent.DoorCrash, 110, 60, 0.3);
+        Def(SfxEvent.Wipe, 2000, 1400, 0.12);
+        Def(SfxEvent.Knuckle, 1865, 1865, 0.12);          // B-flat "ting"
+        Def(SfxEvent.PureTone, 440, 440, 0.8);
+        Def(SfxEvent.TapeMeasure, 1400, 2600, 0.25);
+        Def(SfxEvent.Cough, 200, 140, 0.12);
+        Def(SfxEvent.Hammer, 160, 90, 0.08);
+        Def(SfxEvent.Stamp, 130, 90, 0.12);
+        Def(SfxEvent.Hum1, 1175, 1175, 0.45);
+        Def(SfxEvent.Hum2, 1318, 1318, 0.55);
+        Def(SfxEvent.Bark, 520, 320, 0.15);
+        Def(SfxEvent.Duet, 523, 1046, 1.6);
+        Def(SfxEvent.SignSlap, 180, 80, 0.15);
+        Def(SfxEvent.StaffSlide, 500, 900, 0.18);
+        Def(SfxEvent.Heartbeat, 70, 55, 0.12);
     }
 
     private void Def(SfxEvent e, double f0, double f1, double dur)

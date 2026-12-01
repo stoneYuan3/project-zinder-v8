@@ -60,6 +60,27 @@ public static class UiKit
         t.SetStylebox("pressed", "Button", Box(new Color(0.55f, 0.2f, 0.36f), 14, Accent, 3));
         t.SetStylebox("disabled", "Button", Box(new Color(0.2f, 0.18f, 0.22f), 14, new Color(0.3f, 0.28f, 0.32f), 2));
         t.SetStylebox("focus", "Button", Box(new Color(0, 0, 0, 0), 14, Gold, 3));
+        // CDD V5.2: torn-tape buttons (button 1 = normal, button 2 = hover / pressed), 9-sliced so any size keeps
+        // the tape edges; a disabled button is the normal tape greyed out. Hover is the "glow" state (III.C1).
+        var tape = V52.Tex("ui/button.png");
+        var tapeHover = V52.Tex("ui/button_hover.png");
+        if (tape != null && tapeHover != null)
+        {
+            StyleBoxTexture Tape(Texture2D tex, Color mod) => new()
+            {
+                Texture = tex, ModulateColor = mod,
+                TextureMarginLeft = 70, TextureMarginRight = 70, TextureMarginTop = 40, TextureMarginBottom = 50,
+                ContentMarginLeft = 34, ContentMarginRight = 44, ContentMarginTop = 6, ContentMarginBottom = 16,
+            };
+            t.SetStylebox("normal", "Button", Tape(tape, Colors.White));
+            t.SetStylebox("hover", "Button", Tape(tapeHover, Colors.White));
+            t.SetStylebox("pressed", "Button", Tape(tapeHover, new Color(0.85f, 0.85f, 0.85f)));
+            t.SetStylebox("disabled", "Button", Tape(tape, new Color(0.45f, 0.42f, 0.48f, 0.8f)));
+            t.SetStylebox("focus", "Button", new StyleBoxEmpty());
+            t.SetColor("font_hover_color", "Button", new Color(1f, 1f, 0.85f));
+            t.SetColor("font_outline_color", "Button", new Color(0.08f, 0.04f, 0.1f));
+            t.SetConstant("outline_size", "Button", 6);
+        }
         t.SetFont("font", "Button", bold);
         t.SetColor("font_color", "Button", Ink);
         t.SetColor("font_disabled_color", "Button", new Color(0.55f, 0.52f, 0.55f));

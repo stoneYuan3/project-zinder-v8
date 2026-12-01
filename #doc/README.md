@@ -1,100 +1,96 @@
-# ZINDER: Still Dying to Meet You (v8, first formal version)
+# ZINDER: Still Dying to Meet You (v8.2)
 
-v8 implements the design in `ZINDER_CDD_V5_1_EN (2).docx` (CDD v5.1).
+v8.2 implements `CDD V5.2 中文版.md` (CDD V5.2, 2026-12-01) with the art batch in `asset-1201/`. v8.0–8.1 followed `ZINDER_CDD_V5_1_EN (2).docx`, which this version replaces.
 
-**Sources**
-- V7C (`project-zinder-v7-ab-test/v7C`): the art, the UI layout and the round state machine.
-- The older full v7 (`project-zinder-v7`): the meta systems ported back in. These are dialogue, tutorials, reception, staff room, economy, save and settings.
-
-`ab-mini-plan.md` and `ui-overhaul/` are the V7C history and designer references, kept for reference only.
+**Decisions for this build that differ from the CDD text**
+- **L2 uses the delivered X-rays as they are:** `L2 candidate1` (4 bright ribs), `candidate3` (5) and `candidare2` (6).
+  - The target is therefore **exactly 5 ribs**, and cards show 4 / 5 / 6. The CDD says 4 ribs and 3 / 4 / 5 cards.
+  - The script and UI say 5 in en and zh (L2OPEN10, L2OPEN12, the rule line, the folder label).
+  - The blood painted into the X-rays stays on every card. Until the artist splits the layers (CDD VI.E), "no blood on normal cards" does not hold.
+- **L1 candidate 2 is not used:** it has three eyes painted in, so it can't serve as a 5-socket base. L1 uses candidates 1, 3 and 4.
+- **"Choose level" stays on the title** as a dev shortcut (from V7C). It skips the story, tutorial and office.
+- **English text needs review:** the CDD is Chinese only. The zh text is the CDD's; the en is drafted (V5.1 wording reused where a line is unchanged).
 
 ## Run and test
-- **Unit tests:** `dotnet test tests/Zinder.Tests` runs 80 rule, economy, save and data tests.
+- **Unit tests:** `dotnet test tests/Zinder.Tests` runs 92 tests covering rules, bands, economy, save and data. The data tests check that all 179 CDD line IDs exist.
 - **Screenshot checks:** `Godot_v4.7.2-stable_mono_win64_console.exe --path . -- --shots`
-  - Drives real key and mouse events through the title, Choose level (L1, L2, L3) and the start of the story.
+  - Drives real key and mouse events through: the title (CLOSED / OPEN), Choose level L1–L3, the results board, and the story start.
+  - The story start covers: intro + props, door gap, L1 tutorial with spotlights, WIN scenes with S1, Edgar joining, the staff room (portraits / swipe) and the front desk.
   - Writes screenshots and `report.txt` to `user://shots`.
-- **Full play:** `... -- --autoplay` runs New Game to the ending with real input.
-  - Covers the tutorials, all three requests, the interactions, recruitment, upgrades and the ending.
-  - Checks the save and the logs.
-- **Optional flags:** `--seed=N` fixes the deck seed (hidden test seed). `--variant=B` applies a hidden tuning variant (`data/variants.json`).
-- **Dev save:** dev runs use a fresh save (`user://shots/dev_save.json`) and never touch the player's `user://save.json`.
+- **Full play:** `... -- --autoplay` plays NEW GAME → all three requests → ending → epilogue with real input, then checks the save and logs.
+- **Optional flags:** `--seed=N` (fixed deck), `--variant=B` (hidden tuning in `data/variants.json`).
+- **Dev save:** dev runs use `user://shots/dev_save.json` and never touch the player's save.
 
-## Flow (GDD II.A)
-- **Title:** New Game / Continue / **Choose level** / Settings / Quit.
-- **New Game:**
-  1. Intro, then Level 1 story, tutorial, objective, countdown and Level 1.
-  2. Win lines, tissue interaction, win lines, results.
-  3. Edgar joins, then the staff room tutorial, then reception.
-  4. Level 2 follows the same pattern, then Maggie joins.
-  5. Level 3, then the ending (the sign is swapped), then reception.
-- **Failure:** the level's FAIL line, then results with Retry / Staff room / Reception.
-- **Retry:** reshuffles the deck and goes straight back to the countdown.
-- **Continue:** opens reception (next request, replay a cleared request, staff room).
-- **Choose level** (kept from V7C for quick testing):
-  - Goes straight to the countdown and the level. No story, tutorial, office, interaction, recruitment scene or ending.
-  - Results offer Play again / Next level / Title.
-  - Runs still pay Flesh and first-clear unlocks into the save.
-  - Recruitment scenes earned this way play the next time the player is in reception.
+## Flow (CDD II.A)
+- **Title:** the agency door with the CLOSED sign. Buttons: NEW GAME / LOAD GAME / SETTINGS / QUIT (+ dev Choose level).
+  - NEW GAME and LOAD GAME flip the sign to OPEN with a flash and a slap sound.
+  - NEW GAME asks before overwriting a save. LOAD GAME is disabled without one.
+- **NEW GAME:**
+  1. Intro (props: the 4th folder, the ring).
+  2. L1 story: the door gap (click 3×), the brain bouquet, the opened request folder.
+  3. L1 tutorial, then the objective ("Find your Undead Soulmates…"), the countdown and L1.
+  4. WIN lines → handkerchief (click 3×) → S1 in the prop frame → stamped folder → Morta pockets a card (first clear only) → results.
+  5. Edgar joins in the staff room, then the front desk.
+  6. L2: WIN lines with S2 → mallet onto the xylophone (4 notes, Morta hums) → stamp → Maggie joins.
+  7. L3: NEW RULES card → tombstone tutorial → L3 → nameplate onto the lid → nail (click 3×) → S3 → stamp.
+  8. Ending: photo flip, tape (duet), Mortimer's postcard, the staff's closing lines, the sign, Morta's request.
+  9. Epilogue: the postcard flip, then Return to agency / Credits.
+- **Front desk** (`office.png`): click the folder stack (it glows on hover) for the next request, or to replay. Tape buttons for staff room / settings / title.
+- **Objective + countdown** before every run, retries and replays included. L3 adds the measuring hint.
+- **Failure:** the FAIL line, then results with Retry / Staff room / Front desk.
 
-## Rules (all values are placeholders, in `src/Core/Levels.cs` and `GameConfig.cs`)
+## Rules (values are tunable placeholders in `src/Core/Levels.cs` and `GameConfig.cs`)
 
 | | L1 Zombella | L2 Calla Marrow | L3 Mortimer Plank |
 |---|---|---|---|
-| Module | count eyes with pupils, exactly 3 (2/3/4) | count exposed ribs, exactly 4 (3/4/5) | hold / release Space; 170–180 cm, ±4 cm |
+| Module | count pupils in 5 painted sockets, exactly 3 (2/3/4) | count bright ribs on the X-ray, exactly 5 (4/5/6) | tombstone bands: hold / release Space in the candidate's 10 cm band |
 | Main timer / quota | 120 s / 3 | 150 s / 3 | 180 s / 4 |
-| Chaos (threshold 3, recovery 2 s) | Bouquet Toss petals, 3 s | Encore music notes, 4 s | Rush Order: room shakes, marker +30%, 4 s |
+| Chaos (threshold 3, recovery 2 s) | Bouquet Toss petals, 3 s | Encore blood splatter, 4 s (`blood_1`, about 4 % of the card) | Rush Order: room shakes, marker 30 → 39 cm/s, 4 s |
 
-- **Keys:** ← / A = MORE, ↑ / W = EQUAL, → / D = LESS. Down / S does nothing. The mouse does nothing during play.
-- **Streak:** consecutive correct calls with a 3 s answer window. A wrong call, a mismeasure or a timeout resets it.
-  - The target is 10, minus Edgar's bonus 1 / 2 / 3, with a minimum of 5.
-- **Killer Love Tapping Time:** 10 Space taps in 5 s (8 s with the assisted setting).
-- **Flesh:**
-
-  | Event | Flesh |
-  |---|---|
-  | Correct | +2 |
-  | Error | −1 (run Flesh never below 0) |
-  | Archive | +10 |
-  | Clear | +20 |
-  | First clear | +30 |
-
-- **Maggie:** 1 / 2 / 3 insurance plates per run block Chaos gain in the NORMAL state.
-- **Upgrades:** 100, then 180 Flesh.
+- **Keys (CDD V5.2):** ← / A = FEWER, ↑ / W = EQUAL, → / D = MORE. Down / S does nothing. The mouse does nothing during play.
+- **L3 bands:**
+  - 150 / 160 / 170 / 180 / 190 / 200 cm; band 3 (170–180) is the target and glows.
+  - The marker rises 140 → 210 cm at 30 cm/s. A band includes its lower edge and not its upper one.
+  - Below 150, or at or above 200, is no band, so holding Space is never correct.
+  - Heights are 152–158 / 162–168 / 172–178 / 182–188 / 192–198 cm (2 cm buffer). Every 6 cards: bands 1, 2, 4, 5 once and band 3 twice.
+  - The first 6 cards sit within 1 cm of the band centre. Later cards have at most one tall hat or tall hair.
+- **Streak:** consecutive correct calls with a 3 s window. A wrong call, a mismeasure or a timeout resets it. The target is 10 minus Edgar's 1 / 2 / 3 (minimum 5).
+- **Undead Soulmate Time:** 10 Space taps in 5 s (8 s assisted).
+  - Each archive candidate is random and always meets the request (L1 3 pupils, L2 the 5-rib X-ray, L3 172–178 cm).
+  - The archive folder photos show the candidates actually archived. S1–S3 appear only in the story.
+- **Maggie (V5.2):** each plate (1 / 2 / 3 per run) is used only when an error would trigger Chaos. It cancels that Chaos and resets the value to 0.
+- **Flesh:** correct +2, error −1 (run Flesh never below 0), archive +10, clear +20, first clear +30. Upgrades cost 100, then 180.
 
 ## Code map
-- `src/Core` (pure C#, unit-tested):
-  - `Levels`: the data-driven level record
-  - `Cards`: deck, rib layouts, heights, verified pool
-  - `RoundSession`: streak, window, measuring, Chaos, Maggie, archive, event log
-  - `HeightRules`, `Economy`, `SaveData`, `Localization` (Loc + StoryBook), `VariantConfig`, `ResultRow`
-- `src/Game`:
-  - `MainScene`: the flow
-  - `GameplayView`: the play screen and tutorial hooks
-  - `Tutorials`, `DialogueOverlay`, `StoryInteraction`, `StaffRoom`
-  - `CardView`, `Art`, `Views`, `Modals` (+ Settings), `Sfx`
-  - `ResultLog` (+ EventLog), `DevHarness`
-- `data/`:
-  - `story.json`: every scripted line by GDD line ID, en + zh
-  - `locale.json`: all UI text, en + zh
-  - `variants.json`: hidden tuning
-- The Chinese text in `story.json` and `locale.json` is a first draft and needs team review.
+- **`src/Core`** (pure C#, unit-tested):
+  - `Levels`: data record, bands
+  - `Cards`: deck, band mix, `ArchiveCandidates`
+  - `HeightRules`: `BandOf`, `Judge`, card geometry
+  - `RoundSession`
+  - also `Economy`, `SaveData`, `Localization` (StoryLine: speaker / mood / prop / cue), `VariantConfig`, `ResultRow`
+- **`src/Game`:**
+  - `MainScene`: title, front desk, flow, results board
+  - `GameplayView`: HUD, tombstone column, spotlight, tutorial hooks
+  - `Tutorials`: the CDD §L steps
+  - `DialogueOverlay` (+ `PropView`): dialog box, hand arrow, prop frame
+  - `StoryInteraction`: click N / drag / flip
+  - `StaffRoom`: 5 frames, swipe
+  - `Art52`: the V5.2 art: L1 sockets, X-ray, L3 skull tops, tombstones
+  - also `CardView`, `Art`, `Views`, `Modals`, `Sfx`, `ResultLog`, `DevHarness`
+- **`data/`:**
+  - `story.json`: every CDD line ID, en + zh, with `mood` / `prop` / `cue`
+  - `locale.json`
+  - `variants.json`
 
 ## Logs (playtest)
-- **Where:** next to the exe in an exported build; `user://` in editor runs.
-- **`results.csv`:** one row per run. Columns include mode (story / quick), level, seed, reason, run Flesh, Flesh paid, correct, wrong, mismeasures, timeouts, accuracy, archives, best streak, streak target, Chaos triggers, Maggie saves, staff levels, assist and time.
-- **`events.jsonl`:** one JSON object per event (GDD IV.B):
-  - card_shown, input / measure_release, system_judgment, result
-  - streak_change, chaos_change
-  - archive_enter / tap / result, flesh_change
+- **`results.csv`:** one row per run. The columns are unchanged.
+- **`events.jsonl`:** one line per event (CDD IV.B).
+  - `measure_release` logs `measured`, `measured_band`, `true_band` and `true_cm`; `system_judgment` and `result` follow as their own events.
+  - `insurance_used` logs each plate.
+  - `archive_enter` logs the random candidate's look, value and signature.
 
-## Placeholders (no art yet)
-
-| Area | Placeholder |
-|---|---|
-| Portraits | Calla, Mortimer, Edgar and Maggie are procedural figures on a framed card marked "placeholder art". Morta uses `aunt.png`; Zombella uses `ui/client_1.png`. |
-| L2 cards | Procedural torso with a torn-chest window: ribs, stitched scars, a bone-bead necklace and suspender straps. Four base looks. |
-| L3 cards | The V7C sprites (`zombie-1..3.png`) are scaled so the **skull top** sits at the true height. The skull-top line is estimated per sprite in `Art.ZombieSkull` and marked with a full-width light green bar (true height ± tolerance) until art with a flat skull line exists. |
-| Goal panels | Procedural for L2 and L3. |
-| Staff room | Uses the reception background with placeholder tables. |
-| Props | Tissue box, mallet, xylophone, nameplate, coffin, folders and sign. |
-| Audio | Every GDD III.E hook exists as a synthesized tone in `Sfx` (replace streams there). Music is silent. |
+## Placeholders (art still missing; see `ASSET_MAP.md`)
+- **Props:** door gap / veil, invitation, brain bouquet close-up, rib tuning fork, cemetery notice, quote sheet, Mortimer's postcard, the trial → permanent sign, the folded reject card (drawn from an L1 face), and the blank back of Morta's postcard (text drawn by the UI).
+- **Variants:** every character has one image; the mood variants (guilty / cry / smile / excited / plates) reuse it.
+- **L3:** the hat / tall-hair distractor is drawn in code, and so is the Mismeasured stamp.
+- **Audio:** every hook is a synthesized tone in `Sfx`; music is silent.

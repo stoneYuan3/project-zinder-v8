@@ -4,8 +4,9 @@ using Zinder.Core;
 namespace Zinder.Game;
 
 /// <summary>
-/// First-entry tutorials (GDD II.L). Keyboard only; arrows flash to show the key; each ends with one judgment made
-/// without help. They award no Flesh, Chaos or archives and leave no state behind (the view is reset afterwards).
+/// First-entry tutorials (CDD V5.2 II.L). Keyboard only; the key or arrow to press flashes; each ends with one
+/// judgment made without help. They award no Flesh, Chaos or archives and leave no state behind (the view is reset
+/// before the countdown). Line IDs follow the script (CDD II.N).
 /// </summary>
 public static class Tutorials
 {
@@ -20,25 +21,34 @@ public static class Tutorials
             switch (level.Number)
             {
                 case 1: await Level1(v, level, assist); break;
-                case 2: await Level2(v, level); break;
-                default: await Level3(v, level); break;
+                case 2:
+                    await Level2(v, level);
+                    v.TutSay("", G.T("tut.done"));
+                    await v.TutWaitContinue();
+                    break;
+                default:
+                    await Level3(v, level);
+                    break;
             }
-            v.TutSay("", G.T("tut.done"));
-            await v.TutWaitContinue();
         }
         finally
         {
+            v.TutSpotlight(null);
             v.EndTutorial();
         }
     }
 
+    /// <summary>An L1 card with pupils in the given sockets (the other painted sockets stay empty).</summary>
     static CardSpec Eyes(LevelDef l, int look, params int[] pupils) =>
-        CardSpec.Custom(l, look, Enumerable.Range(0, 4).Select(s => new ItemPlacement(pupils.Contains(s) ? ItemKind.EyePupil : ItemKind.EyeEmpty, s, 0, false)));
+        CardSpec.Custom(l, look, Enumerable.Range(0, l.Sockets).Select(s => new ItemPlacement(pupils.Contains(s) ? ItemKind.EyePupil : ItemKind.EyeEmpty, s, 0, false)));
 
-    static CardSpec Ribs(LevelDef l, int look, int[] rows, params ItemPlacement[] extras) =>
-        CardSpec.Custom(l, look, rows.Select(r => new ItemPlacement(ItemKind.Rib, r, 0, false)).Concat(extras));
+    /// <summary>An L2 X-ray with <paramref name="ribs"/> bright ribs.</summary>
+    static CardSpec Xray(LevelDef l, int ribs) =>
+        CardSpec.Custom(l, 0, Enumerable.Range(0, ribs).Select(i => new ItemPlacement(ItemKind.Rib, i, 0, false)));
 
-    /// <summary>A guided card: the right arrow pulses; a wrong key only shakes and explains (no penalty).</summary>
+    static string DirName(SwipeDir d) => G.T(d switch { SwipeDir.Left => "dir.left", SwipeDir.Up => "dir.up", _ => "dir.right" });
+
+    /// <summary>A guided card: the right arrow glows; a wrong key leaves the card in place and shows TUT102A.</summary>
     static async Task Guided(GameplayView v, CardSpec card)
     {
         await v.TutShowCard(card);
@@ -47,15 +57,17 @@ public static class Tutorials
         {
             var d = await v.TutWaitDir();
             if (d == card.CorrectDir) break;
-            v.TutFeedback(G.T("tut.follow_arrow"), true);
+            v.TutFeedback(Line("TUT102A"), true);
         }
         v.TutGuide(null);
         v.TutSendCard(card.CorrectDir, false);
         await UiKit.Wait(v, 0.35);
     }
 
-    /// <summary>One judgment without help. A wrong answer explains and deals another card until one is right.</summary>
-    static async Task Solo(GameplayView v, LevelDef level, int seed)
+    static string Line(string id) => G.Story.Line(id)?.Text(G.Lang) ?? id;
+
+    /// <summary>Random cards with no help until one is right. A wrong answer shows the right direction and a new card.</summary>
+    static async Task Solo(GameplayView v, LevelDef level, int seed, string wrongLine)
     {
         var deck = new DeckGenerator(level, seed);
         while (true)
@@ -66,43 +78,53 @@ public static class Tutorials
             bool ok = d == card.CorrectDir;
             v.TutSendCard(d, !ok);
             if (ok) { v.TutFeedback(G.T("tut.correct"), false); await UiKit.Wait(v, 0.5); return; }
-            v.TutFeedback(G.F("feedback.wrong", G.T(card.CorrectDir switch { SwipeDir.Left => "dir.left", SwipeDir.Up => "dir.up", _ => "dir.right" })), true);
-            await UiKit.Wait(v, 0.6);
+            v.TutFeedback(Line(wrongLine) + "  " + G.F("feedback.wrong", DirName(card.CorrectDir)), true);
+            await UiKit.Wait(v, 0.8);
         }
     }
 
-    // ------------------------------------------------------------------ Level 1: core rules
+    // ------------------------------------------------------------------ Level 1: core rules (steps 0-9)
 
     static async Task Level1(GameplayView v, LevelDef l, bool assist)
     {
-        // 1. pupils vs empty sockets
+        // 0. spotlight: the goal
+        v.TutSpotlight("goal");
+        v.TutSayLine("TUT100");
+        await v.TutWaitContinue();
+        v.TutSpotlight(null);
+
+        // 1. pupils vs empty sockets: 2 pupils, 3 empty
         await v.TutShowCard(Eyes(l, 0, 0, 1));
         v.TutHighlight(true, true);
         v.TutSayLine("TUT101");
         await v.TutWaitContinue();
-        v.TutSay("", G.T("tut.l1.sockets"));
+        v.TutSayLine("TUT101A");
         await v.TutWaitContinue();
         v.TutHighlight(false, false);
-
-        // 2. guided: 2 -> right, 3 -> up, 4 -> left
-        v.TutSayLine("TUT102");
         v.TutSendCard(SwipeDir.Down, false);
-        await Guided(v, Eyes(l, 1, 0, 1));
-        await Guided(v, Eyes(l, 2, 0, 1, 3));
+
+        // 2. guided: 2 -> left, 3 -> up, 4 -> right
+        v.TutSayLine("TUT102");
+        await Guided(v, Eyes(l, 1, 0, 3));
+        await Guided(v, Eyes(l, 2, 0, 1, 4));
         await Guided(v, Eyes(l, 0, 0, 1, 2, 3));
 
         // 3. one card with no arrow
-        v.TutSay("", G.T("tut.solo"));
-        await Solo(v, l, 101);
+        v.TutSayLine("TUT102B");
+        await Solo(v, l, 101, "TUT102C");
 
         // 4. streak demo from 9 / 10
         v.TutSayLine("TUT103");
         await v.TutWaitContinue();
+        v.TutSayLine("TUT103A");
+        await v.TutWaitContinue();
+        v.TutSayLine("TUT103B");
+        await v.TutWaitContinue();
         while (true)
         {
             v.Tut.Streak = l.StreakTarget - 1;
-            v.TutSay("", G.T("tut.l1.streak"));
-            var card = Eyes(l, 1, 0, 2, 3);
+            v.TutSayLine("TUT103C");
+            var card = Eyes(l, 1, 1, 2, 4);
             await v.TutShowCard(card);
             var d = await v.TutWaitDir();
             bool ok = d == card.CorrectDir;
@@ -110,37 +132,46 @@ public static class Tutorials
             if (ok) { v.Tut.Streak = l.StreakTarget; break; }
             v.Tut.Streak = 0;
             G.Sfx.Play(SfxEvent.StreakReset);
-            v.TutFeedback(G.T("tut.l1.streak_lost"), true);
-            await UiKit.Wait(v, 0.8);
+            v.TutFeedback(Line("TUT103D"), true);
+            await UiKit.Wait(v, 1.0);
         }
 
-        // 5. Killer Love Tapping Time practice (free retries)
+        // 5. archive practice (free retries), then spotlight the archive progress (still 0/3)
         v.TutSayLine("TUT105");
         double secs = assist ? GameConfig.ArchiveSecondsAssist : GameConfig.ArchiveSecondsStandard;
-        var verified = TrueCandidatePool.CardFor(l, l.TruePool[0]);
-        while (!await v.TutArchive(verified, G.T(l.TruePool[0].Id), secs))
+        var rng = new Random(55);
+        while (!await v.TutArchive(ArchiveCandidates.Build(l, rng), "", secs))
         {
-            v.TutFeedback(G.T("tut.archive_retry"), true);
+            v.TutFeedback(Line("TUT105A"), true);
             await UiKit.Wait(v, 0.6);
         }
         v.Tut.Streak = 0;
-        v.TutFeedback(G.T("tut.archive_ok"), false);
+        v.TutFeedback(Line("TUT105B"), false);
+        await UiKit.Wait(v, 1.4);
+        v.TutSpotlight("archive");
+        v.TutSayLine("TUT105C");
+        await v.TutWaitContinue();
+        v.TutSpotlight(null);
 
-        // 6. the 3-second ring: let it run out once
-        v.TutSayLine("TUT104");
+        // 6. the 3-second ring: let it run out once (keys do nothing)
         v.Tut.Streak = 4;
         await v.TutShowCard(Eyes(l, 2, 0, 1));
-        v.TutSay("", G.T("tut.l1.window"));
+        v.TutSayLine("TUT104");
+        await v.TutWaitContinue();
+        v.TutSayLine("TUT104A");
         await v.TutWindow(l.AnswerWindowSeconds);
         v.TutDropCard();
         v.Tut.Streak = 0;
         G.Sfx.Play(SfxEvent.StreakReset);
-        v.TutFeedback(G.T("feedback.timeout"), true);
-        await UiKit.Wait(v, 0.8);
-        v.TutSay("", G.T("tut.l1.window_after"));
+        await UiKit.Wait(v, 0.6);
+        v.TutSayLine("TUT104B");
         await v.TutWaitContinue();
 
-        // 7. Chaos: interference, not failure
+        // 7. spotlight the Chaos brains, then the demo: 0 -> 3, petals for 3 s; Chaos never ends the level
+        v.TutSpotlight("chaos");
+        v.TutSayLine("TUT104C");
+        await v.TutWaitContinue();
+        v.TutSpotlight(null);
         v.TutSayLine("TUT106");
         await v.TutShowCard(Eyes(l, 0, 0, 1, 3));
         for (int i = 1; i <= l.ChaosThreshold; i++)
@@ -151,97 +182,166 @@ public static class Tutorials
         }
         v.TutChaos(true, 0);
         G.Sfx.Play(SfxEvent.ChaosStart);
-        v.TutSay("", G.T("tut.l1.chaos"));
+        v.TutSayLine("TUT106A");
         await UiKit.Wait(v, l.ChaosSeconds);
         v.TutChaos(false, 0);
         await v.TutWaitContinue();
         v.TutSendCard(SwipeDir.Down, false);
 
-        // final judgment without help
-        v.TutSay("", G.T("tut.final"));
-        await Solo(v, l, 202);
+        // 8. final judgment without help, then 9. closing line
+        v.TutSayLine("TUT107");
+        await Solo(v, l, 202, "TUT102C");
+        v.TutSayLine("TUT108");
+        await v.TutWaitContinue();
     }
 
-    // ------------------------------------------------------------------ Level 2: ribs
+    // ------------------------------------------------------------------ Level 2: X-ray ribs (target 5)
 
     static async Task Level2(GameplayView v, LevelDef l)
     {
-        // 1. rib vs scar vs necklace vs strap
-        var show = Ribs(l, 0, new[] { 0, 1, 3, 4 },
-            new ItemPlacement(ItemKind.Scar, 0, 20, false), new ItemPlacement(ItemKind.RibNecklace, 0, 0, false),
-            new ItemPlacement(ItemKind.SuspenderStrap, 0, 0, false));
-        await v.TutShowCard(show);
-        v.TutHighlight(true, true);
+        // 1. Edgar points at the dots (target lowered by his level)
+        v.FlashEdgar();
+        v.SuppressEdgarLineOnce = true;
+        v.TutSpotlight("dots");
+        v.TutSayLine("TUT200");
+        await v.TutWaitContinue();
+        v.TutSpotlight(null);
+
+        // 2. the X-ray: bright ribs ringed in gold (left and right counted separately), spine and heart in red
+        await v.TutShowCard(Xray(l, l.TargetCount));
+        v.TutHighlight(true, false);
         v.TutSayLine("TUT201");
         await v.TutWaitContinue();
+        v.TutHighlight(true, true);
         v.TutSayLine("TUT202");
         await v.TutWaitContinue();
-        v.TutSay("", G.T("tut.l2.compare"));
-        await v.TutWaitContinue();
         v.TutHighlight(false, false);
-        v.TutSendCard(SwipeDir.Up, false);
+        v.TutSendCard(SwipeDir.Down, false);
 
-        // 2. 4 ribs + 1 scar -> up
-        v.TutSay("", G.T("tut.l2.practice1"));
-        await Guided(v, Ribs(l, 1, new[] { 1, 2, 3, 4 }, new ItemPlacement(ItemKind.Scar, 2, -15, false)));
-        // 3. 5 ribs -> left
-        v.TutSay("", G.T("tut.l2.practice2"));
-        await Guided(v, Ribs(l, 2, new[] { 0, 1, 2, 3, 4 }));
+        // 3. practice: exactly the target -> up
+        v.TutSay("", G.F("tut.l2.practice", l.TargetCount));
+        await Guided(v, Xray(l, l.TargetCount));
 
-        v.TutSay("", G.T("tut.final"));
-        await Solo(v, l, 303);
+        // 4. on your own: one more than the target -> right
+        v.TutSayLine("TUT203");
+        while (true)
+        {
+            var card = Xray(l, l.TargetCount + 1);
+            await v.TutShowCard(card);
+            var d = await v.TutWaitDir();
+            bool ok = d == card.CorrectDir;
+            v.TutSendCard(d, !ok);
+            if (ok) { v.TutFeedback(G.T("tut.correct"), false); await UiKit.Wait(v, 0.5); return; }
+            v.TutFeedback(G.F("feedback.wrong", DirName(card.CorrectDir)), true);
+            await UiKit.Wait(v, 0.8);
+        }
     }
 
-    // ------------------------------------------------------------------ Level 3: measurement
+    // ------------------------------------------------------------------ Level 3: tombstone measuring
+
+    const double SlowCmPerSec = 15;
 
     static async Task Level3(GameplayView v, LevelDef l)
     {
-        // 1. the scale; height is to the top of the skull
-        var card = CardSpec.Custom(l, 0, 175);
-        await v.TutShowCard(card);
-        v.TutSay("", G.T("tut.l3.scale"));
-        await v.TutWaitContinue();
-
-        // 2. slow practice with the glowing band
+        // 1. NEW RULES full-screen card (Space to continue); arrows only say "Not this level"
+        await v.TutNewRules();
         v.TutSayLine("TUT301");
         await v.TutWaitContinue();
-        v.TutSay("", G.T("tut.l3.slow"));
-        v.TutShowBand(true);
+
+        // 2. the stones stack up to 200 cm, then the five bands light from the bottom; band 3 keeps glowing
+        var first = CardSpec.Custom(l, 0, 175);
+        await v.TutShowCard(first);
+        v.TutSpotlight("column");
+        v.TutSayLine("TUT302");
+        await v.TutStackStones();
+        await v.TutWaitContinue();
+        v.TutSpotlight(null);
+
+        // 3. measure their height, not the wish list: a line from the skull top to its band
+        v.TutSayLine("TUT303");
+        await v.TutWaitContinue();
+        v.TutSkullLine(true);
+        v.TutSayLine("TUT304");
+        await v.TutWaitContinue();
+
+        // 4. slow practice: 175 cm (band 3); the game files it and the streak goes up
+        v.TutSayLine("TUT305");
+        await SlowPractice(v, l);
+        v.Tut.Streak = 1;
+        v.TutSayLine("TUT306");
+        await v.TutWaitContinue();
+
+        // 5. slow practice: 155 cm, band 1, not the glowing band
+        await v.TutShowCard(CardSpec.Custom(l, 1, 155));
+        v.TutSkullLine(true);
+        v.TutSayLine("TUT306A");
+        await SlowPractice(v, l);
+        v.Tut.Streak = 2;
+
+        // 6. a mismeasure, demonstrated: stamp, streak back to zero (not the player's mistake)
+        await v.TutShowCard(CardSpec.Custom(l, 2, 172));
+        v.TutSayLine("TUT307");
+        await v.TutAutoMeasure(192, SlowCmPerSec * 2);
+        await v.TutFileMeasured(192);
+        v.Tut.Streak = 0;
+        G.Sfx.Play(SfxEvent.StreakReset);
+        await v.TutWaitContinue();
+
+        // 7. Morta and the player, then one full-speed try with no help: 185 cm in a tall hat (band 4)
+        v.TutSayLine("TUT308");
+        await v.TutWaitContinue();
+        v.TutSayLine("TUT309");
+        await v.TutWaitContinue();
+        v.TutSay("", G.T("tut.l3.solo"));
+        var solo = CardSpec.Custom(l, 3, 185, hat: 0);
         while (true)
         {
-            var cm = await v.TutMeasure(0.4);
-            if (cm == null) { v.TutFeedback(G.T("tut.l3.hold_longer"), true); continue; }
-            if (HeightRules.Judge(l, card.HeightCm, cm.Value).Correct)
+            await v.TutShowCard(solo);
+            var measure = v.TutMeasure(l.MarkerSpeedCmPerSec);
+            var window = v.TutWindow(l.AnswerWindowSeconds);
+            double? m = null;
+            while (true)
             {
-                v.TutShowBand(false);
-                // 3. the game files the card itself
-                v.TutSay("", G.T("tut.l3.autofile"));
-                await v.TutFileMeasured(cm.Value);
-                break;
+                var doneTask = await Task.WhenAny(measure, window);
+                if (doneTask == window) break;
+                m = measure.Result;
+                if (m != null) break;
+                v.TutFeedback(G.T("tut.l3.hold_longer"), true);
+                measure = v.TutMeasure(l.MarkerSpeedCmPerSec);
             }
-            v.TutFeedback(G.T("tut.l3.missed"), true);
+            v.TutStopWindow();
+            if (m == null)
+            {
+                v.TutCancelMeasure();
+                v.TutDropCard();
+                v.TutFeedback(G.T("feedback.timeout"), true);
+                await UiKit.Wait(v, 0.8);
+                continue;
+            }
+            bool ok = HeightRules.Judge(l, solo.HeightCm, m.Value).Correct;
+            v.TutFeedback(ok ? G.T("tut.correct") : G.T("tut.l3.solo_miss"), !ok);
+            await v.TutFileMeasured(m.Value);
+            if (ok) return;
+        }
+    }
+
+    /// <summary>Slow measuring at 15 cm/s on the current card until the marker stops in the right band.</summary>
+    static async Task SlowPractice(GameplayView v, LevelDef l)
+    {
+        int trueCm = v.CurrentCardView!.Spec.HeightCm;
+        while (true)
+        {
+            var cm = await v.TutMeasure(SlowCmPerSec);
+            if (cm == null) { v.TutFeedback(G.T("tut.l3.hold_longer"), true); continue; }
+            if (HeightRules.Judge(l, trueCm, cm.Value).Correct)
+            {
+                v.TutSkullLine(false);
+                await v.TutFileMeasured(cm.Value);
+                return;
+            }
+            v.TutFeedback(G.F("feedback.mismeasure", GameplayView.BandName(HeightRules.BandOf(l, cm.Value)), GameplayView.BandName(HeightRules.BandOf(l, trueCm))), true);
             await UiKit.Wait(v, 0.6);
             if (v.CurrentCardView != null) v.CurrentCardView.MarkerCm = null;
         }
-        await v.TutWaitContinue();
-
-        // 4. a mismeasure, demonstrated
-        var demo = CardSpec.Custom(l, 1, 172);
-        await v.TutShowCard(demo);
-        v.TutSay("", G.T("tut.l3.mismeasure"));
-        await v.TutAutoMeasure(190, 0.6);
-        await v.TutFileMeasured(190);
-        await v.TutWaitContinue();
-
-        // 5. one full-speed practice with no help
-        v.TutSay("", G.T("tut.l3.solo"));
-        var deck = new DeckGenerator(l, 404);
-        var solo = deck.Next();
-        await v.TutShowCard(solo);
-        double? m;
-        while ((m = await v.TutMeasure(1.0)) == null) v.TutFeedback(G.T("tut.l3.hold_longer"), true);
-        bool ok = HeightRules.Judge(l, solo.HeightCm, m.Value).Correct;
-        v.TutFeedback(ok ? G.T("tut.correct") : G.T("tut.l3.solo_miss"), !ok);
-        await v.TutFileMeasured(m.Value);
     }
 }

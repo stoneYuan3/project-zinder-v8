@@ -10,7 +10,7 @@ namespace Zinder.Game;
 /// - center: the card in the designer's frame (the streak fills the mat; a ring shows the 3 s answer window), the
 ///   three arrows with their rule labels and keys, streak dots + combo time bar, the current rule line
 /// - right: Flesh, archive folders, goal, Chaos brains
-/// Gameplay is keyboard only (GDD II.C): ←/A = MORE, ↑/W = EQUAL, →/D = LESS; L3 holds / releases Space; archiving
+/// Gameplay is keyboard only (CDD V5.2 II.C): ←/A = FEWER, ↑/W = EQUAL, →/D = MORE; L3 holds / releases Space; archiving
 /// taps Space. The mouse does nothing here. Rules live in <see cref="RoundSession"/>; this class routes input and animates.
 /// Tutorials drive the same screen through the Tut* methods (Mode.Tutorial, no session).
 /// </summary>
@@ -84,6 +84,17 @@ public partial class GameplayView : Control
     private double _lastSecondTick = -1;
     private double _markerTick;
     private SwipeDir? _guide;
+    /// <summary>Set after TUT200 so Edgar's run-start line is skipped once (CDD II.I).</summary>
+    public bool SuppressEdgarLineOnce { get; set; }
+    private int _maggieLineToggle;
+    private float _edgarFlashAt = -10;
+    // L3: tombstone column beside the card, space-key hint, tutorial stack / sweep animation
+    private Painter _column = null!, _spaceHint = null!;
+    private Label _spaceHintText = null!;
+    private float _stackShown = 5f, _bandsShown = 5f;
+    // tutorial spotlight (CDD II.L): everything dims except the tutorial panel and one UI rect
+    private Painter _spot = null!;
+    private Rect2? _spotRect;
 
     /// <summary>The room behind the screen; RushOrder Chaos shakes it (never the card or the scale).</summary>
     public Control? Room { get; set; }
@@ -111,7 +122,7 @@ public partial class GameplayView : Control
         Outline(_time, 10);
 
         // ---- left: client + Today Service card (Edgar / Maggie)
-        _client = new NpcView { Framed = false, ShowName = false };
+        _client = new NpcView { Framed = false, ShowName = false, PlayArt = true };
         UiKit.Place(_client, 50, 236, 400, 580);
         _stage.AddChild(_client);
         var serviceTex = Art.Ui("service_card.png");
@@ -138,7 +149,29 @@ public partial class GameplayView : Control
         _fx = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
         _stage.AddChild(_fx);
 
-        // GDD II.D: MORE <- left, EQUAL ^ up, LESS -> right. Arrows are a legend only (keyboard play).
+        // L3 (CDD III.C5): the tombstone column left of the card shares the card's ground line and cm scale
+        _column = new Painter { Paint = PaintColumn, Animated = true, Visible = false };
+        UiKit.Place(_column, 0, 0, 1920, 1080);
+        _stage.AddChild(_column);
+        var spaceTex = Art.Ui("card_combo_space_key.png");
+        _spaceHint = new Painter
+        {
+            Paint = p =>
+            {
+                bool held = (_s?.Measuring ?? false) || _tutMeasuring;
+                var r = new Rect2(0, held ? 6 : 0, p.Size.X, 78);
+                if (spaceTex != null) Art.DrawFit(p, spaceTex, r, held ? new Color(0.8f, 1f, 0.6f) : Colors.White);
+                else Art.Fill(p, Art.RoundRect(10, r.Position.Y + 20, p.Size.X - 10, r.Position.Y + 100, 16), UiKit.Cream, UiKit.Dark, 4);
+            },
+            Animated = true, Visible = false,
+        };
+        UiKit.Place(_spaceHint, 700, 6, 520, 176);   // top centre: L3 has no direction arrows (CDD III.C5)
+        _stage.AddChild(_spaceHint);
+        _spaceHintText = AddLabel(_spaceHint, 0, 82, 520, 90, 26, Colors.White, HorizontalAlignment.Center, true);
+        _spaceHintText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        Outline(_spaceHintText, 8);
+
+        // CDD V5.2 II.D: FEWER <- left, EQUAL ^ up, MORE -> right. Arrows are a legend only (keyboard play).
         Arrow(SwipeDir.Up, "up_arrow.png", new Vector2(960, 56), new Vector2(960, 140));
         Arrow(SwipeDir.Left, "left_arrow.png", new Vector2(610, 440), new Vector2(600, 540));
         Arrow(SwipeDir.Right, "right_arrow.png", new Vector2(1316, 440), new Vector2(1326, 540));
@@ -184,7 +217,7 @@ public partial class GameplayView : Control
         _stage.AddChild(_goal);
         _goalNumber = AddLabel(_goal, 150, 0, 140, 171, 124, GoalInk, HorizontalAlignment.Center, true);
         _goalUnit = AddLabel(_goal, 282, 56, 180, 100, 46, GoalInk, HorizontalAlignment.Left, true);
-        _goalRange = AddLabel(_goal, 150, 20, 310, 131, 50, UiKit.Wine, HorizontalAlignment.Center, true);
+        _goalRange = AddLabel(_goal, 150, 20, 300, 131, 46, GoalInk, HorizontalAlignment.Center, true);
 
         _chaosTitle = AddLabel(_stage, 1415, 696, 460, 48, 34, HudInk, HorizontalAlignment.Left, true);
         _brains = new Painter { Paint = PaintBrains, Animated = true };
@@ -222,6 +255,11 @@ public partial class GameplayView : Control
         _tutPrompt = UiKit.Label("", 22, UiKit.PhoneDim, HorizontalAlignment.Right, bold: true);
         tv.AddChild(_tutPrompt);
         _stage.AddChild(_tutPanel);
+
+        _spot = new Painter { Paint = PaintSpot, Animated = true, Visible = false };
+        UiKit.Place(_spot, 0, 0, 1920, 1080);
+        _stage.AddChild(_spot);
+        _stage.MoveChild(_spot, _tutPanel.GetIndex());   // under the tutorial panel, over everything else
     }
 
     private static Label AddLabel(Control parent, float x, float y, float w, float h, int size, Color color,
@@ -307,6 +345,12 @@ public partial class GameplayView : Control
         _bubble.Visible = false;
         _tutPanel.Visible = false;
         _client.Npc = level.ClientId;
+        _column.Visible = level.Measures;
+        _service.Visible = staff.Edgar > 0 || staff.Maggie > 0;
+        _spaceHint.Visible = level.Measures;
+        _stackShown = _bandsShown = 5f;
+        _spotRect = null;
+        _spot.Visible = false;
         ClearThumbs();
         RemoveCard(ref _card);
         RemoveCard(ref _tcCard);
@@ -337,8 +381,10 @@ public partial class GameplayView : Control
         _roundTcs = new TaskCompletionSource<RoundResult>();
         if (staff.Edgar > 0)
         {
+            FlashEdgar();
             G.Sfx.Play(SfxEvent.EdgarReady);
-            SayLine("EDGARSTART");
+            if (!SuppressEdgarLineOnce) SayLine("EDGAR_START");
+            SuppressEdgarLineOnce = false;
         }
         DealNext();
         var result = await _roundTcs.Task;
@@ -412,12 +458,14 @@ public partial class GameplayView : Control
                 G.Sfx.Play(SfxEvent.MaggieSave);
                 _brokenPlates++;
                 _plateBreakAt = _progress.Time;
-                SayLine("MAGGIESAVE");
+                SayLine(_maggieLineToggle++ % 2 == 0 ? "MAG_INS00" : $"MAG_INS0{_level.Number}");
                 break;
             case RoundEvent.ChaosStarted:
                 G.Sfx.Play(SfxEvent.ChaosStart);
-                G.Sfx.Play(_level.Chaos switch { ChaosEffect.Petals => SfxEvent.ChaosBouquet, ChaosEffect.MusicNotes => SfxEvent.ChaosHum, _ => SfxEvent.ChaosHammer });
-                SayLine($"L{_level.Number}CHAOS");
+                G.Sfx.Play(_level.Chaos switch { ChaosEffect.Petals => SfxEvent.ChaosBouquet, ChaosEffect.BloodSplatter => SfxEvent.ChaosHum, _ => SfxEvent.ChaosHammer });
+                _chaos.Restart();
+                SayLine($"L{_level.Number}CHAOS01");
+                SayLine($"L{_level.Number}CHAOS02");
                 break;
             case RoundEvent.ChaosEnded: G.Sfx.Play(SfxEvent.ChaosEnd); break;
             case RoundEvent.ArchiveStarted:
@@ -438,7 +486,7 @@ public partial class GameplayView : Control
                 G.Sfx.Play(SfxEvent.ArchiveTimeout);
                 _lastStreak = 0;
                 Flash(G.T("feedback.archive_timeout"), UiKit.Chaos);
-                SayLine("ARCHTIMEOUT");
+                SayLine("ARCH_TIMEOUT");
                 _ = ArchiveCardLeaves();
                 Callable.From(DealNext).CallDeferred();
                 break;
@@ -606,7 +654,7 @@ public partial class GameplayView : Control
         {
             card.Stamp = G.T("stamp.mismeasured");
             FleshLoss();
-            Flash(G.F("feedback.mismeasure", Math.Round(m.MeasuredCm), card.Spec.HeightCm) + "   " + G.T("feedback.streak_reset"), UiKit.Bad);
+            Flash(G.F("feedback.mismeasure", BandName(m.MeasuredBand), BandName(m.TrueBand)) + "   " + G.T("feedback.streak_reset"), UiKit.Bad);
         }
         bool archive = _s.Phase == RoundPhase.Archive;
         // the card files itself to its true side (the same direction meaning as the counting levels)
@@ -621,6 +669,8 @@ public partial class GameplayView : Control
     }
 
     // ------------------------------------------------------------------ feedback
+
+    public static string BandName(int band) => band == 0 ? G.T("band.none") : G.F("band.n", band);
 
     private string DirName(SwipeDir d) => G.T(d switch { SwipeDir.Left => "dir.left", SwipeDir.Up => "dir.up", _ => "dir.right" });
 
@@ -751,9 +801,11 @@ public partial class GameplayView : Control
         if (!k.Pressed) return;
         switch (k.Keycode)
         {
-            case Key.Left: case Key.A: TrySubmit(SwipeDir.Left); vp?.SetInputAsHandled(); break;
-            case Key.Up: case Key.W: TrySubmit(SwipeDir.Up); vp?.SetInputAsHandled(); break;
-            case Key.Right: case Key.D: TrySubmit(SwipeDir.Right); vp?.SetInputAsHandled(); break;
+            case Key.Left: case Key.A: case Key.Up: case Key.W: case Key.Right: case Key.D:
+                if (_level.Measures) { NotThisLevel(); vp?.SetInputAsHandled(); break; }
+                TrySubmit(DirOf(k.Keycode));
+                vp?.SetInputAsHandled();
+                break;
             case Key.Down: case Key.S: vp?.SetInputAsHandled(); break;   // does nothing
             case Key.Escape:
                 if (_mode == Mode.Round && !_menuOpen && _s is { IsOver: false }) _ = PauseMenu();
@@ -775,8 +827,8 @@ public partial class GameplayView : Control
             FlyOut(c, SwipeDir.Up, false);
         }
         _cardReady = false;
-        var name = G.T(_s.ArchiveCandidate!.Id);
-        await ShowTrueCard(_s.ArchiveCard!, name);
+        _edgarFlashAt = _progress.Time;   // Edgar highlights each time the target is reached
+        await ShowTrueCard(_s.ArchiveCard!, "");
         if (_s.Phase == RoundPhase.Archive) _s.OpenArchiveInput();   // the tap timer starts only now
     }
 
@@ -836,12 +888,7 @@ public partial class GameplayView : Control
     private void SyncThumbs()
     {
         if (_s == null) return;
-        while (_thumbs.Count < _s.ArchivedCount)
-        {
-            var id = _s.ArchivedIds[_thumbs.Count];
-            var def = _level.TruePool.First(t => t.Id == id);
-            AddThumb(TrueCandidatePool.CardFor(_level, def));
-        }
+        while (_thumbs.Count < _s.ArchivedCount) AddThumb(_s.ArchivedCards[_thumbs.Count]);
     }
 
     private static Rect2 FolderSlotRect(int i) =>
@@ -917,7 +964,7 @@ public partial class GameplayView : Control
             {
                 _card.MarkerCm = _s.MarkerCm;
                 _card.MarkerColor = UiKit.Wine;
-                if (_s.MarkerCm >= _markerTick + 5) { _markerTick += 5; G.Sfx.Play(SfxEvent.MarkerTick); }
+                if (_s.MarkerCm >= _markerTick + 10) { _markerTick += 10; G.Sfx.Play(SfxEvent.MarkerTick); }   // one stone tap per band
             }
             // last-second warning tick
             if (_s.CardTimerArmed && _s.CardTimeLeft <= 1.0 && _lastSecondTick != _s.CurrentCard?.Serial)
@@ -964,7 +1011,8 @@ public partial class GameplayView : Control
     private void UpdateHud()
     {
         bool archive = (HudArchive && _mode != Mode.Idle) || _tcCard != null;
-        bool arrows = !archive && _mode != Mode.Idle && !Modals.AnyOpen;
+        bool arrows = !archive && _mode != Mode.Idle && !Modals.AnyOpen && !_level.Measures;
+        _spaceHint.Visible = _level.Measures && !archive && _mode != Mode.Idle;
         foreach (var a in _arrows.Values) a.Visible = arrows;
         _tcTitle.Visible = archive;
         bool round = _mode == Mode.Round && _s != null;
@@ -1014,19 +1062,21 @@ public partial class GameplayView : Control
         _goalTitle.Text = G.T("hud.goal");
         _chaosTitle.Text = G.T("hud.chaos");
         _client.Refresh();
+        _spaceHintText.Text = G.T("hint.measure");
         if (_level.Measures)
         {
-            _indicators[SwipeDir.Left].Text = G.F("ind.above", _level.RangeMax);
+            _indicators[SwipeDir.Left].Text = G.F("ind.below", _level.RangeMin);
             _indicators[SwipeDir.Up].Text = G.F("ind.range", _level.RangeMin, _level.RangeMax);
-            _indicators[SwipeDir.Right].Text = G.F("ind.below", _level.RangeMin);
+            _indicators[SwipeDir.Right].Text = G.F("ind.above", _level.RangeMax);
             foreach (var d in _keyLabels.Keys) _keyLabels[d].Text = G.T("keys.auto");
             _ruleText = G.F("rule.l3", _level.RangeMin, _level.RangeMax);
         }
         else
         {
-            _indicators[SwipeDir.Left].Text = G.F("ind.more", _level.TargetCount);
+            // CDD V5.2: left = fewer, up = equal, right = more; the tags read <N / =N / >N
+            _indicators[SwipeDir.Left].Text = G.F("ind.fewer", _level.TargetCount);
             _indicators[SwipeDir.Up].Text = G.F("ind.equal", _level.TargetCount);
-            _indicators[SwipeDir.Right].Text = G.F("ind.less", _level.TargetCount);
+            _indicators[SwipeDir.Right].Text = G.F("ind.more", _level.TargetCount);
             _keyLabels[SwipeDir.Left].Text = G.T("keys.left");
             _keyLabels[SwipeDir.Up].Text = G.T("keys.up");
             _keyLabels[SwipeDir.Right].Text = G.T("keys.right");
@@ -1043,7 +1093,64 @@ public partial class GameplayView : Control
         UpdateHud();
     }
 
+    /// <summary>L3: an arrow key only shows "Not this level" (never an error, CDD II.L).</summary>
+    private void NotThisLevel()
+    {
+        if (_mode == Mode.Idle) return;
+        Flash(G.T("tut.not_this_level"), UiKit.Chaos);
+    }
+
     // ------------------------------------------------------------------ painters
+
+    /// <summary>Screen x / width of the tombstone column and the card's ground line in screen pixels.</summary>
+    public const float ColumnX = 578, ColumnW = 112;
+    public static float GroundScreenY => CardTopLeft.Y + HeightRules.FloorY;
+
+    private void PaintColumn(Painter p)
+    {
+        if (!_level.Measures) return;
+        double? marker = _s is { Measuring: true } ? _s.MarkerCm : _tutMeasuring ? _tutMarker : _card?.MarkerCm;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(p.Time * 4);
+        V52.DrawTombstones(p, _level, ColumnX, ColumnW, GroundScreenY, HeightRules.PxPerCm, marker, _stackShown, _bandsShown, pulse);
+        var font = G.Theme.GetFont("bold", "Fonts");
+        if (_stackShown >= _level.TombstoneCount && _bandsShown >= _level.BandCount)
+        {
+            float yTop = GroundScreenY - _level.RangeMax * HeightRules.PxPerCm;
+            p.DrawString(font, new Vector2(ColumnX - 150, yTop + 20), G.F("target.range", _level.RangeMin, _level.RangeMax), HorizontalAlignment.Right, 140, 22, Lime);
+        }
+        if (marker is { } m)
+        {
+            float y = GroundScreenY - (float)m * HeightRules.PxPerCm;
+            p.DrawLine(new Vector2(ColumnX - 24, y), new Vector2(CardTopLeft.X - 8, y), new Color(0.08f, 0.05f, 0.1f), 9);
+            p.DrawLine(new Vector2(ColumnX - 24, y), new Vector2(CardTopLeft.X - 8, y), _card?.MarkerColor ?? UiKit.Wine, 5);
+            p.DrawColoredPolygon(new[] { new Vector2(ColumnX - 40, y - 14), new Vector2(ColumnX - 14, y), new Vector2(ColumnX - 40, y + 14) }, HeartPink);
+        }
+    }
+
+    /// <summary>Tutorial spotlight: dims the screen except the tutorial panel and <see cref="_spotRect"/>, which gets a
+    /// gold outline (axis-aligned holes, drawn as strips).</summary>
+    private void PaintSpot(Painter p)
+    {
+        if (_spotRect is not { } focus) return;
+        var holes = new List<Rect2> { focus.Grow(14) };
+        if (_tutPanel.Visible) holes.Add(new Rect2(_tutPanel.Position, _tutPanel.Size).Grow(6));
+        var dim = new Color(0.02f, 0.01f, 0.04f, 0.72f);
+        var ys = holes.SelectMany(h => new[] { h.Position.Y, h.End.Y }).Append(0).Append(p.Size.Y).Select(y => Mathf.Clamp(y, 0, p.Size.Y)).Distinct().OrderBy(y => y).ToList();
+        for (int i = 0; i + 1 < ys.Count; i++)
+        {
+            float y0 = ys[i], y1 = ys[i + 1], mid = (y0 + y1) / 2;
+            var cover = holes.Where(h => h.Position.Y <= mid && h.End.Y >= mid).Select(h => (h.Position.X, h.End.X)).OrderBy(c => c.Item1).ToList();
+            float x = 0;
+            foreach (var (a, b) in cover)
+            {
+                if (a > x) p.DrawRect(new Rect2(x, y0, a - x, y1 - y0), dim);
+                x = Mathf.Max(x, b);
+            }
+            if (x < p.Size.X) p.DrawRect(new Rect2(x, y0, p.Size.X - x, y1 - y0), dim);
+        }
+        float glow = 0.6f + 0.4f * Mathf.Sin(p.Time * 5);
+        p.DrawRect(focus.Grow(14), new Color(UiKit.Gold, glow), false, 6);
+    }
 
     private static void PanelBg(Painter p, Color? border = null) =>
         Art.Fill(p, Art.RoundRect(0, 0, p.Size.X, p.Size.Y, 20), UiKit.Panel, border ?? UiKit.Frame, 3);
@@ -1111,7 +1218,8 @@ public partial class GameplayView : Control
         }
     }
 
-    /// <summary>Goal: the eye jar for L1; placeholder panels for ribs (L2) and height (L3) until their art exists.</summary>
+    /// <summary>Goal (CDD III.C4): the eye jar banner for L1; the same torn banner with the X-ray plate (L2) or a
+    /// tombstone (L3) as the icon.</summary>
     private void PaintGoal(Painter p)
     {
         var jar = Art.Ui("requirement_indicator.png");
@@ -1120,15 +1228,19 @@ public partial class GameplayView : Control
             p.DrawTextureRect(jar, new Rect2(Vector2.Zero, p.Size), false);
             return;
         }
-        Art.Fill(p, Art.RoundRect(0, 0, p.Size.X, p.Size.Y, 18), new Color(0.97f, 0.94f, 0.89f), UiKit.Gold, 4);
-        if (!_level.Measures)
+        // torn grey-green banner with a blue offset, like the jar banner
+        var w = p.Size;
+        Vector2[] Banner(Vector2 o) => new[]
         {
-            Art.DrawItem(p, _level.Target, new Vector2(80, p.Size.Y / 2), 0.85f);
-            return;
-        }
-        float feet = p.Size.Y - 18, h = p.Size.Y - 40;
-        Art.DrawRuler(p, new Rect2(24, feet - h - 4, 20, h + 8));
-        Art.DrawSilhouette(p, new Vector2(100, feet), h, new Color(0.62f, 0.55f, 0.7f));
+            o + new Vector2(14, 10), o + new Vector2(w.X - 30, 4), o + new Vector2(w.X - 6, 40), o + new Vector2(w.X - 22, w.Y * 0.55f),
+            o + new Vector2(w.X - 8, w.Y - 18), o + new Vector2(30, w.Y - 8), o + new Vector2(6, w.Y * 0.5f), o + new Vector2(22, 36),
+        };
+        p.DrawColoredPolygon(Banner(new Vector2(-8, 8)), HudBlue);
+        Art.Fill(p, Banner(Vector2.Zero), new Color(0.78f, 0.81f, 0.75f), new Color(0.1f, 0.08f, 0.12f), 4);
+        var icon = V52.Tex(_level.Measures ? "l3/tombstone.png" : "hud/goal_l2.png");
+        var ir = new Rect2(22, 10, 130, w.Y - 20);
+        if (icon != null) Art.DrawFit(p, icon, ir);
+        else if (!_level.Measures) Art.DrawItem(p, _level.Target, ir.GetCenter(), 0.85f);
     }
 
     /// <summary>Chaos brains: grey = no error, pink = one error each, all green once Chaos starts (draining).</summary>
@@ -1161,20 +1273,28 @@ public partial class GameplayView : Control
         return _s.Chaos == ChaosState.Normal ? (0, Math.Clamp(_s.ChaosValue, 0, n)) : (0, 0);
     }
 
-    /// <summary>Today Service: Edgar's pre-check (target -N) in the portrait box, Maggie's plates (one breaks per save).</summary>
+    /// <summary>Today's Service (CDD III.C4): hidden with no staff; one portrait per recruited staff member, each
+    /// highlighting once when its ability fires; Maggie's plates break one per cancelled Chaos.</summary>
     private void PaintService(Painter p)
     {
         var staff = _s?.Staff ?? _staffPreview;
-        var portrait = new Rect2(74, 114, 108, 132);
-        if (staff.Edgar > 0)
+        var boxes = new List<(string id, Rect2 r, float flashAt)>();
+        if (staff.Edgar > 0) boxes.Add(("edgar", new Rect2(74, 114, 108, 132), _edgarFlashAt));
+        if (staff.Maggie > 0) boxes.Add(("maggie", boxes.Count == 0 ? new Rect2(74, 114, 108, 132) : new Rect2(196, 104, 92, 112), (float)_plateBreakAt));
+        foreach (var (id, r, flashAt) in boxes)
         {
-            p.DrawRect(portrait, new Color(0.95f, 0.95f, 0.92f));
-            Art.DrawNpc(p, "edgar", portrait.GetCenter() + new Vector2(0, -16), 0.3f);
-        }
-        else if (staff.Maggie > 0)
-        {
-            p.DrawRect(portrait, new Color(0.95f, 0.95f, 0.92f));
-            Art.DrawNpc(p, "maggie", portrait.GetCenter() + new Vector2(0, -16), 0.3f);
+            p.DrawRect(r, new Color(0.95f, 0.95f, 0.92f));
+            var tex = V52.Character(id);
+            if (tex != null)
+            {
+                var ts = tex.GetSize();
+                float w = ts.X * 0.5f;
+                V52.DrawCropped(p, tex, new Rect2(ts.X * 0.25f, ts.Y * 0.03f, w, w * r.Size.Y / r.Size.X), r);
+            }
+            else Art.DrawNpc(p, id, r.GetCenter() + new Vector2(0, -16), 0.3f);
+            float since = p.Time - flashAt;
+            if (since >= 0 && since < 0.9f) p.DrawRect(r.Grow(5), new Color(Lime, 1 - since / 0.9f), false, 6);
+            p.DrawRect(r, new Color(0.1f, 0.08f, 0.12f), false, 3);
         }
         if (staff.Maggie > 0)
         {
@@ -1183,18 +1303,29 @@ public partial class GameplayView : Control
             for (int i = 0; i < charges; i++)
             {
                 bool isBroken = i >= charges - broken;
-                var c = new Vector2(222 + i * 52, 236);
+                var c = staff.Edgar > 0 ? new Vector2(214 + i * 36, 236) : new Vector2(222 + i * 52, 236);
                 float jolt = isBroken && i == charges - broken && p.Time - _plateBreakAt < 0.4 ? Mathf.Sin((float)(p.Time - _plateBreakAt) * 60) * 4 : 0;
-                Art.DrawPlate(p, c + new Vector2(jolt, 0), 22, isBroken);
+                Art.DrawPlate(p, c + new Vector2(jolt, 0), staff.Edgar > 0 ? 16 : 22, isBroken);
             }
         }
+        int target = _s?.StreakTarget ?? Math.Max(GameConfig.StreakMin, _level.StreakTarget - GameConfig.EdgarBonus(staff.Edgar));
+        if (staff.Edgar > 0 && staff.Maggie > 0)
+        {
+            // two portraits: Edgar's effect as a badge on his frame, Maggie's plates under hers
+            var bold = G.Theme.GetFont("bold", "Fonts");
+            var badge = new Rect2(118, 206, 70, 40);
+            Art.Fill(p, Art.RoundRect(badge.Position.X, badge.Position.Y, badge.End.X, badge.End.Y, 12), UiKit.Wine, Colors.White, 2);
+            p.DrawString(bold, badge.Position + new Vector2(0, 30), "→" + target, HorizontalAlignment.Center, badge.Size.X, 24, Colors.White);
+            _serviceText.Text = "";
+            return;
+        }
         var lines = new List<string>();
-        if (staff.Edgar > 0) lines.Add(G.F("service.edgar", staff.Edgar, GameConfig.EdgarBonus(staff.Edgar), _s?.StreakTarget ?? Math.Max(GameConfig.StreakMin, _level.StreakTarget - GameConfig.EdgarBonus(staff.Edgar))));
+        if (staff.Edgar > 0) lines.Add(G.F("service.edgar", staff.Edgar, GameConfig.EdgarBonus(staff.Edgar), target));
         if (staff.Maggie > 0) lines.Add(G.F("service.maggie", staff.Maggie));
-        if (lines.Count == 0) lines.Add(G.T("service.none"));
         _serviceText.Text = string.Join("\n", lines);
+        _serviceText.Position = new Vector2(198, 100);
+        _serviceText.Size = new Vector2(210, 110);
     }
-
     // ==================================================================
     // Tutorial hooks (GDD II.L). Keyboard only; no Flesh, Chaos or archives.
     // ==================================================================
@@ -1383,6 +1514,25 @@ public partial class GameplayView : Control
         return _tutWindowTcs.Task;
     }
 
+    /// <summary>Stops a running answer-window demo without it counting as run out.</summary>
+    public void TutStopWindow()
+    {
+        var t = _tutWindowTcs;
+        _tutWindowTcs = null;
+        _tut.Window = -1;
+        t?.TrySetResult(false);
+    }
+
+    /// <summary>Drops an unfinished tutorial measurement (the window ran out while Space was held).</summary>
+    public void TutCancelMeasure()
+    {
+        _tutMeasuring = false;
+        var t = _tutMeasureTcs;
+        _tutMeasureTcs = null;
+        t?.TrySetResult(null);
+        if (_card != null) _card.MarkerCm = null;
+    }
+
     public void TutDropCard()
     {
         if (_card == null) return;
@@ -1435,24 +1585,24 @@ public partial class GameplayView : Control
     private bool _tutArchiveRunning;
     private double _tutArchiveTotal;
 
-    /// <summary>L3 practice: hold Space to raise the marker at <paramref name="speedFactor"/> x the level speed,
-    /// release to stop. Returns the measured value (null if a too-short tap; the caller retries).</summary>
-    public Task<double?> TutMeasure(double speedFactor)
+    /// <summary>L3 practice: hold Space to raise the marker at <paramref name="cmPerSec"/>, release to stop. Returns
+    /// the measured value (null if a too-short tap; the caller retries).</summary>
+    public Task<double?> TutMeasure(double cmPerSec)
     {
-        _tutSpeed = _level.MarkerSpeedCmPerSec * speedFactor;
+        _tutSpeed = cmPerSec;
         _tutMeasureTcs = new TaskCompletionSource<double?>();
         return _tutMeasureTcs.Task;
     }
 
     /// <summary>Demonstrates a measurement automatically (marker rises and stops at <paramref name="stopAt"/>).</summary>
-    public async Task TutAutoMeasure(double stopAt, double speedFactor)
+    public async Task TutAutoMeasure(double stopAt, double cmPerSec)
     {
         if (_card == null) return;
-        double cm = _level.ScaleMinCm;
+        double cm = _level.MarkerStartCm;
         while (cm < stopAt)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            cm = Math.Min(stopAt, cm + _level.MarkerSpeedCmPerSec * speedFactor * GetProcessDeltaTime());
+            cm = Math.Min(stopAt, cm + cmPerSec * GetProcessDeltaTime());
             if (_card == null) return;
             _card.MarkerCm = cm;
             _card.MarkerColor = UiKit.Wine;
@@ -1474,10 +1624,98 @@ public partial class GameplayView : Control
         await UiKit.Wait(this, AutoFileShowSeconds + 0.8);
     }
 
-    public void TutShowBand(bool on)
+    public void TutSkullLine(bool on)
     {
-        if (_card != null) _card.ShowBand = on;
+        if (_card != null) _card.ShowSkullLine = on;
     }
+
+    /// <summary>Spotlight one HUD area ("goal", "archive", "chaos", "dots", "column") or none (CDD II.L).</summary>
+    public void TutSpotlight(string? area)
+    {
+        _spotRect = area switch
+        {
+            "goal" => new Rect2(GoalRect.Position.X, GoalRect.Position.Y - 52, GoalRect.Size.X, GoalRect.Size.Y + 52),
+            "archive" => new Rect2(FolderX, FolderY - 52, 472, FolderSize + 52),
+            "chaos" => new Rect2(1405, BrainY - 52, 472, BrainSize + 52),
+            "dots" => new Rect2(ProgressRect.Position, new Vector2(ProgressRect.Size.X, 40)),
+            "column" => new Rect2(ColumnX - 40, GroundScreenY - 215 * HeightRules.PxPerCm, ColumnW + 60, 215 * HeightRules.PxPerCm),
+            _ => null,
+        };
+        _spot.Visible = _spotRect != null;
+    }
+
+    /// <summary>Edgar's portrait on the Today's Service card highlights once (run start, target reached, TUT200).</summary>
+    public void FlashEdgar() => _edgarFlashAt = _progress.Time;
+
+    /// <summary>L3 tutorial: the stones stack up one by one, then the bands light up from the bottom.</summary>
+    public async Task TutStackStones()
+    {
+        _stackShown = 0;
+        _bandsShown = 0;
+        for (int i = 1; i <= _level.TombstoneCount; i++)
+        {
+            for (float t = 0; t < 1; t += (float)GetProcessDeltaTime() / 0.35f)
+            {
+                _stackShown = i - 1 + Mathf.Min(1, t);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            _stackShown = i;
+            G.Sfx.Play(SfxEvent.MarkerTick);
+        }
+        for (int b = 1; b <= _level.BandCount; b++)
+        {
+            await UiKit.Wait(this, 0.3);
+            _bandsShown = b;
+            G.Sfx.Play(SfxEvent.StreakStep, 1f + 0.08f * b);
+        }
+    }
+
+    /// <summary>L3 tutorial step 1: full-screen "NEW RULES" card; arrows greyed and struck out, Space highlighted.
+    /// Continues on Space.</summary>
+    public async Task TutNewRules()
+    {
+        var root = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
+        root.AddChild(UiKit.Place(new ColorRect { Color = new Color(0.05f, 0.03f, 0.08f, 0.92f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
+        var title = UiKit.Label(G.T("tut.l3.new_rules"), 84, Lime, HorizontalAlignment.Center, bold: true);
+        Outline(title, 14);
+        root.AddChild(UiKit.Place(title, 0, 160, 1920, 120));
+        var bold = G.Theme.GetFont("bold", "Fonts");
+        var spaceTex = Art.Ui("card_combo_space_key.png");
+        var keys = new Painter
+        {
+            Paint = p =>
+            {
+                string[] glyphs = { "←", "↑", "→" };
+                for (int i = 0; i < 3; i++)
+                {
+                    var r = new Rect2(i * 150, 20, 120, 120);
+                    Art.Fill(p, Art.RoundRect(r.Position.X, r.Position.Y, r.End.X, r.End.Y, 18), new Color(0.35f, 0.33f, 0.38f), new Color(0.2f, 0.2f, 0.22f), 4);
+                    p.DrawString(bold, r.Position + new Vector2(0, 92), glyphs[i], HorizontalAlignment.Center, 120, 80, new Color(0.6f, 0.6f, 0.62f));
+                }
+                p.DrawLine(new Vector2(-10, 150), new Vector2(440, 10), UiKit.Bad, 12);
+                var sr = new Rect2(560, 0, 420, 160);
+                float k = 1f + 0.05f * Mathf.Sin(p.Time * 6);
+                var rr = new Rect2(sr.GetCenter() - sr.Size * k / 2, sr.Size * k);
+                if (spaceTex != null) Art.DrawFit(p, spaceTex, rr);
+                else Art.Fill(p, Art.RoundRect(rr.Position.X, rr.Position.Y, rr.End.X, rr.End.Y, 18), UiKit.Cream, Lime, 6);
+                p.DrawRect(sr.Grow(10), new Color(Lime, 0.6f + 0.4f * Mathf.Sin(p.Time * 6)), false, 6);
+            },
+            Animated = true,
+        };
+        root.AddChild(UiKit.Place(keys, 470, 380, 980, 170));
+        var body = UiKit.Wrapped(G.T("hint.measure"), 40, Colors.White, HorizontalAlignment.Center);
+        root.AddChild(UiKit.Place(body, 300, 600, 1320, 120));
+        var prompt = UiKit.Label(G.T("tut.l3.press_space"), 30, UiKit.Gold, HorizontalAlignment.Center, bold: true);
+        root.AddChild(UiKit.Place(prompt, 0, 760, 1920, 50));
+        AddChild(root);
+        DevNewRules = true;
+        G.Sfx.Play(SfxEvent.Popup);
+        await TutWaitKey(k => k == Key.Space);
+        DevNewRules = false;
+        root.QueueFree();
+    }
+
+    public bool DevNewRules { get; private set; }
 
     public void TutChaos(bool active, int pink)
     {
@@ -1494,7 +1732,7 @@ public partial class GameplayView : Control
             {
                 _tutMeasuring = true;
                 _tutHold = 0;
-                _tutMarker = _level.ScaleMinCm;
+                _tutMarker = _level.MarkerStartCm;
                 _markerTick = _tutMarker;
             }
             else if (!k.Pressed && _tutMeasuring)
@@ -1526,7 +1764,11 @@ public partial class GameplayView : Control
             vp?.SetInputAsHandled();
             return;
         }
-        if (DirOf(k.Keycode) != SwipeDir.None) _arrowFlash[DirOf(k.Keycode)] = _progress.Time;
+        if (DirOf(k.Keycode) != SwipeDir.None)
+        {
+            _arrowFlash[DirOf(k.Keycode)] = _progress.Time;
+            if (_level.Measures) { NotThisLevel(); vp?.SetInputAsHandled(); return; }
+        }
         if (_tutKey != null && _tutKeyFilter != null && _tutKeyFilter(k.Keycode))
         {
             var t = _tutKey;
@@ -1541,10 +1783,10 @@ public partial class GameplayView : Control
         if (_tutMeasuring && _card != null)
         {
             _tutHold += delta;
-            _tutMarker = Math.Min(_level.ScaleMaxCm, _tutMarker + _tutSpeed * delta);
+            _tutMarker = Math.Min(_level.MarkerEndCm, _tutMarker + _tutSpeed * delta);
             _card.MarkerCm = _tutMarker;
             _card.MarkerColor = UiKit.Wine;
-            if (_tutMarker >= _markerTick + 5) { _markerTick += 5; G.Sfx.Play(SfxEvent.MarkerTick); }
+            if (_tutMarker >= _markerTick + 10) { _markerTick += 10; G.Sfx.Play(SfxEvent.MarkerTick); }
         }
         if (_tutWindowTcs != null)
         {

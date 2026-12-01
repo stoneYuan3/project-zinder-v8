@@ -7,14 +7,14 @@ namespace Zinder.Game;
 public enum AfterResult { Continue, Retry, StaffRoom, Reception, Next, Title }
 
 /// <summary>
-/// The only scene; every location is a layer (GDD II.A complete flow):
-///   Title -> New Game -> Intro -> L1 story -> L1 tutorial -> objective + countdown -> L1 -> results -> Edgar joins
-///   -> staff room tutorial -> reception -> L2 ... -> L3 -> results -> ending -> reception.
-///   Continue opens reception (next request / replay / staff room).
-///   Choose level (from V7C, for quick testing): straight to the countdown and the level; no story, tutorial,
-///   interaction, recruitment scene or ending; results offer Play again / Next level / Title.
-/// Draw order is tree order (no z-index): room, desk, title, level picker, reception, gameplay, interaction,
-/// staff room, dialogue, countdown, flash; modals go on top.
+/// The only scene; every location is a layer (CDD V5.2 II.A complete flow):
+///   Title (CLOSED sign) -> NEW GAME (sign flips to OPEN) -> intro -> L1 story (door gap) -> L1 tutorial -> objective +
+///   countdown -> L1 -> WIN lines + handkerchief + S1 + stamp + Morta's stock -> results -> staff room: Edgar joins
+///   -> front desk -> L2 ... Maggie joins -> L3 ... nameplate + nail -> results -> ending -> epilogue -> front desk.
+///   LOAD GAME flips the sign and opens the front desk (next request / replay / staff room / settings / title).
+///   Choose level (dev, from V7C): straight to the countdown; no story, tutorial, interaction, recruitment or ending.
+/// Draw order is tree order: room, title, level picker, front desk, gameplay, results, interaction, staff room,
+/// dialogue, countdown, flash; modals go on top.
 /// </summary>
 public partial class MainScene : Control
 {
@@ -22,8 +22,7 @@ public partial class MainScene : Control
     static SaveData Save => G.Save;
 
     private Control _room = null!;
-    private Painter _desk = null!;
-    private Control _title = null!, _levels = null!, _hub = null!;
+    private Control _title = null!, _levels = null!, _hub = null!, _results = null!;
     private GameplayView _game = null!;
     private StoryInteraction _interaction = null!;
     private StaffRoom _staff = null!;
@@ -32,21 +31,21 @@ public partial class MainScene : Control
     private ColorRect _flash = null!;
 
     // title
-    private Label _logo = null!, _tagline = null!, _subtitle = null!, _variant = null!;
-    private Button _new = null!, _continue = null!, _choose = null!, _settings = null!, _quit = null!;
-    private NpcView _titleMorta = null!;
+    private Label _logo = null!, _tagline = null!, _variant = null!;
+    private Button _new = null!, _load = null!, _choose = null!, _settings = null!, _quit = null!;
     // level picker
     private Label _levelsTitle = null!;
     private readonly List<(Button button, Label name, Label desc)> _levelButtons = new();
     private Button _levelsBack = null!;
-    // reception
-    private Label _hubTitle = null!, _hubFlesh = null!, _hubStatus = null!;
+    // front desk (office.png): the folder stack is the request entry
+    private Label _hubFlesh = null!, _hubStatus = null!;
+    private Painter _hubFolders = null!;
     private VBoxContainer _hubButtons = null!;
-    private NpcView _hubMorta = null!;
     private TaskCompletionSource<string>? _hubTcs;
+    private bool _folderHover;
+    static readonly Rect2 FolderStack = new(520, 660, 860, 400);   // the cream folders on the office desk
 
     private bool _busy;
-    private bool _propsOnDesk;
     private bool _permanentSign;
     private readonly HashSet<int> _openSeen = new();
 
@@ -62,13 +61,16 @@ public partial class MainScene : Control
     public RoundResult? LastResult { get; private set; }
     public SettlementReport? LastReport { get; private set; }
     public Button NewGameButton => _new;
-    public Button ContinueButton => _continue;
+    public Button ContinueButton => _load;
     public Button ChooseLevelButton => _choose;
     public IReadOnlyList<Button> LevelButtons => _levelButtons.Select(b => b.button).ToList();
     public IEnumerable<Button> HubButtons => _hubButtons.GetChildren().OfType<Button>();
+    public Rect2 HubFolderRect => FolderStack;
     public Dictionary<AfterResult, Button> ResultButtons { get; } = new();
     public bool ResultsOpen => _resultsTcs != null;
+    public bool ResultsShowNew { get; private set; }
     public bool PermanentSign => _permanentSign;
+    public bool SignOpen { get; private set; }
     public int RunsStarted { get; private set; }
 
     public override void _Ready()
@@ -90,9 +92,6 @@ public partial class MainScene : Control
     {
         _room = Backdrop.Create();
         AddChild(_room);
-        _desk = new Painter { Paint = PaintDesk, Animated = true };
-        UiKit.Place(_desk, 0, 0, 1920, 1080);
-        AddChild(_desk);
 
         BuildTitle();
         BuildLevelSelect();
@@ -100,6 +99,8 @@ public partial class MainScene : Control
 
         _game = new GameplayView { Visible = false, Room = _room };
         AddChild(_game);
+        _results = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Stop, Visible = false }, 0, 0, 1920, 1080);
+        AddChild(_results);
         _interaction = new StoryInteraction();
         AddChild(_interaction);
         _staff = new StaffRoom();
@@ -117,40 +118,39 @@ public partial class MainScene : Control
         AddChild(_flash);
     }
 
+    /// <summary>Title (CDD III.C2): the agency door with the CLOSED sign; tape buttons on the left, top to bottom
+    /// NEW GAME / LOAD GAME / SETTINGS / QUIT (button text rendered by the UI), plus the dev Choose level.</summary>
     private void BuildTitle()
     {
         _title = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
         AddChild(_title);
-        _titleMorta = new NpcView { Framed = true, ShowName = true };
-        UiKit.Place(_titleMorta, 90, 60, 600, 960);
-        _title.AddChild(_titleMorta);
-        _titleMorta.Npc = "morta";
-        const float px = 800, pw = 820;
-        _title.AddChild(UiKit.Place(new Painter { Paint = p => Art.Fill(p, Art.RoundRect(0, 0, p.Size.X, p.Size.Y, 36), UiKit.Panel, UiKit.Frame, 3) }, px, 110, pw, 860));
-        _logo = UiKit.Label("", 130, UiKit.Gold, HorizontalAlignment.Center, bold: true);
-        UiKit.Place(_logo, px, 140, pw, 150);
+        _logo = UiKit.Label("", 190, new Color(0.96f, 0.36f, 0.6f), HorizontalAlignment.Left, bold: true);
+        _logo.AddThemeConstantOverride("outline_size", 14);
+        _logo.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.04f, 0.16f));
+        UiKit.Place(_logo, 110, 20, 900, 220);
         _title.AddChild(_logo);
-        _tagline = UiKit.Label("", 42, UiKit.Accent, HorizontalAlignment.Center, bold: true);
-        UiKit.Place(_tagline, px, 286, pw, 56);
+        _tagline = UiKit.Label("", 40, new Color(0.83f, 0.93f, 0.2f), HorizontalAlignment.Left, bold: true);
+        _tagline.AddThemeConstantOverride("outline_size", 8);
+        _tagline.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.04f, 0.16f));
+        UiKit.Place(_tagline, 130, 225, 800, 60);
         _title.AddChild(_tagline);
-        _subtitle = UiKit.Label("", 28, UiKit.InkDim, HorizontalAlignment.Center);
-        UiKit.Place(_subtitle, px, 344, pw, 44);
-        _title.AddChild(_subtitle);
 
-        float cx = px + pw / 2, y = 420;
-        Button Add(Action a, float h, int size)
+        float y = 320;
+        Button Add(Action a)
         {
-            var b = UiKit.Button("", a, size, new Vector2(480, h));
-            UiKit.Place(b, cx - 240, y, 480, h);
+            var b = UiKit.Button("", a, 46, new Vector2(420, 120));
+            UiKit.Place(b, 240, y, 420, 120);
             _title.AddChild(b);
-            y += h + 18;
+            y += 140;
             return b;
         }
-        _new = Add(() => _ = NewGame(), 100, 46);
-        _continue = Add(() => _ = ContinueGame(), 84, 36);
-        _choose = Add(ShowLevelSelect, 76, 32);
-        _settings = Add(() => _ = TitleSettings(), 70, 30);
-        _quit = Add(() => GetTree().Quit(), 70, 30);
+        _new = Add(() => _ = NewGame());
+        _load = Add(() => _ = LoadGame());
+        _settings = Add(() => _ = TitleSettings());
+        _quit = Add(() => GetTree().Quit());
+        _choose = UiKit.Button("", ShowLevelSelect, 26, new Vector2(300, 74));
+        UiKit.Place(_choose, 300, 900, 300, 74);
+        _title.AddChild(_choose);
 
         _variant = UiKit.Label("", 20, new Color(1, 1, 1, 0.35f), HorizontalAlignment.Right);
         UiKit.Place(_variant, 1500, 1036, 400, 34);
@@ -186,49 +186,68 @@ public partial class MainScene : Control
             b.AddChild(desc);
             _levelButtons.Add((b, name, desc));
         }
-        _levelsBack = UiKit.Button("", ShowTitle, 30, new Vector2(260, 76));
-        UiKit.Place(_levelsBack, px + (pw - 260) / 2, py + panelH - 112, 260, 76);
+        _levelsBack = UiKit.Button("", ShowTitle, 30, new Vector2(260, 84));
+        UiKit.Place(_levelsBack, px + (pw - 260) / 2, py + panelH - 112, 260, 84);
         _levels.AddChild(_levelsBack);
     }
 
+    /// <summary>Front desk between chapters (office.png): click the folder stack for the next request (it glows on
+    /// hover); Morta's magenta folder at the bottom stays shut. Tape buttons for replay, staff room, settings, title.</summary>
     private void BuildHub()
     {
         _hub = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore, Visible = false }, 0, 0, 1920, 1080);
         AddChild(_hub);
-        _hubMorta = new NpcView { Framed = true, ShowName = true };
-        UiKit.Place(_hubMorta, 90, 120, 560, 860);
-        _hub.AddChild(_hubMorta);
-        _hubMorta.Npc = "morta";
-        const float px = 760, pw = 1060;
-        _hub.AddChild(UiKit.Place(new Painter { Paint = p => Art.Fill(p, Art.RoundRect(0, 0, p.Size.X, p.Size.Y, 36), UiKit.Panel, UiKit.Frame, 3) }, px, 150, pw, 760));
-        _hubTitle = UiKit.Label("", 60, UiKit.Gold, HorizontalAlignment.Center, bold: true);
-        UiKit.Place(_hubTitle, px, 165, pw, 80);
-        _hub.AddChild(_hubTitle);
-        _hubFlesh = UiKit.Label("", 34, UiKit.Gold, HorizontalAlignment.Center, bold: true);
-        UiKit.Place(_hubFlesh, px, 240, pw, 50);
-        _hub.AddChild(_hubFlesh);
-        _hubStatus = UiKit.Wrapped("", 28, UiKit.Ink, HorizontalAlignment.Center);
-        UiKit.Place(_hubStatus, px + 40, 292, pw - 80, 90);
+        _hubFolders = new Painter { Paint = PaintHubFolders, Animated = true, MouseFilter = MouseFilterEnum.Stop };
+        UiKit.Place(_hubFolders, FolderStack.Position.X, FolderStack.Position.Y, FolderStack.Size.X, FolderStack.Size.Y);
+        _hubFolders.MouseEntered += () => { _folderHover = NextRequest() != null || Save.FirstCleared.Any(x => x); UpdateFolderCursor(); };
+        _hubFolders.MouseExited += () => _folderHover = false;
+        _hubFolders.GuiInput += ev =>
+        {
+            if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+            {
+                if (NextRequest() != null) _hubTcs?.TrySetResult("next");
+                else if (Save.FirstCleared.Any(x => x)) _hubTcs?.TrySetResult("replay");
+            }
+        };
+        _hub.AddChild(_hubFolders);
+        _hubStatus = UiKit.Wrapped("", 36, Colors.White, HorizontalAlignment.Center);
+        _hubStatus.AddThemeFontOverride("font", G.Theme.GetFont("bold", "Fonts"));
+        _hubStatus.AddThemeConstantOverride("outline_size", 10);
+        _hubStatus.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.1f));
+        UiKit.Place(_hubStatus, 360, 24, 1000, 110);
         _hub.AddChild(_hubStatus);
-        _hubButtons = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Begin };
-        _hubButtons.AddThemeConstantOverride("separation", 14);
-        UiKit.Place(_hubButtons, px + 190, 390, pw - 380, 500);
+        _hubFlesh = UiKit.Label("", 44, UiKit.Gold, HorizontalAlignment.Right, bold: true);
+        _hubFlesh.AddThemeConstantOverride("outline_size", 10);
+        _hubFlesh.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.1f));
+        UiKit.Place(_hubFlesh, 1300, 24, 590, 70);
+        _hub.AddChild(_hubFlesh);
+        _hubButtons = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        _hubButtons.AddThemeConstantOverride("separation", 6);
+        UiKit.Place(_hubButtons, 1500, 600, 390, 460);
         _hub.AddChild(_hubButtons);
+    }
+
+    private void UpdateFolderCursor() =>
+        _hubFolders.MouseDefaultCursorShape = _folderHover ? CursorShape.PointingHand : CursorShape.Arrow;
+
+    private void PaintHubFolders(Painter p)
+    {
+        if (!_folderHover) return;
+        // glow along the stack's outline (the folders are painted into office.png)
+        var r = new Rect2(Vector2.Zero, p.Size).Grow(-6);
+        p.DrawRect(r, new Color(0.83f, 0.93f, 0.2f, 0.55f + 0.35f * Mathf.Sin(p.Time * 6)), false, 8);
     }
 
     private void RefreshTexts()
     {
         _logo.Text = G.T("title.logo");
         _tagline.Text = G.T("title.tagline");
-        _subtitle.Text = G.T("title.subtitle");
         _new.Text = G.T("title.new");
-        _continue.Text = G.T("title.continue");
+        _load.Text = G.T("title.load");
         _choose.Text = G.T("title.choose");
         _settings.Text = G.T("title.settings");
         _quit.Text = G.T("title.quit");
         _variant.Text = G.F("title.variant", G.Variant);
-        _titleMorta.Refresh();
-        _hubMorta.Refresh();
         _levelsTitle.Text = G.T("levels.title");
         for (int i = 0; i < _levelButtons.Count; i++)
         {
@@ -243,16 +262,30 @@ public partial class MainScene : Control
 
     private void HideAll()
     {
-        _title.Visible = _levels.Visible = _hub.Visible = false;
+        _title.Visible = _levels.Visible = _hub.Visible = _results.Visible = false;
         _game.Visible = false;
         _countdown.Visible = false;
+    }
+
+    /// <summary>Which picture is behind everything: the title door, the front desk, the play room or the results board.</summary>
+    private void Room(string which)
+    {
+        switch (which)
+        {
+            case "title": Backdrop.Set(_room, SignOpen ? "bg/title_open.png" : "bg/title_closed.png", 0f); break;
+            case "play": Backdrop.Set(_room, "bg/play.png", 0.08f); break;
+            case "results": Backdrop.Set(_room, "bg/results.png", 0f); break;
+            default: Backdrop.Set(_room, "bg/office.png", 0.04f); break;
+        }
     }
 
     private void ShowTitle()
     {
         HideAll();
+        SignOpen = false;
+        Room("title");
         _title.Visible = true;
-        _continue.Disabled = !Save.HasGame;
+        _load.Disabled = !Save.HasGame;
         RefreshTexts();
     }
 
@@ -260,6 +293,7 @@ public partial class MainScene : Control
     {
         if (_busy) return;
         HideAll();
+        Room("office");
         _levels.Visible = true;
     }
 
@@ -278,58 +312,55 @@ public partial class MainScene : Control
         }
     }
 
-    // ------------------------------------------------------------------ cues and desk
+    // ------------------------------------------------------------------ cues
 
     private void OnCue(string cue)
     {
         switch (cue)
         {
-            case "props": _propsOnDesk = true; break;
-            case "knock":
-                G.Sfx.Play(SfxEvent.Knock);
-                _ = Knock();
-                break;
+            case "doorbell": G.Sfx.Play(SfxEvent.Doorbell); break;
+            case "door_crash": G.Sfx.Play(SfxEvent.DoorCrash); _ = Flash(0.3f); break;
+            case "stamp": G.Sfx.Play(SfxEvent.Stamp); break;
+            case "knuckle": G.Sfx.Play(SfxEvent.Knuckle); break;
+            case "pure_tone": G.Sfx.Play(SfxEvent.PureTone); break;
+            case "tape_measure": G.Sfx.Play(SfxEvent.TapeMeasure); break;
+            case "cough": G.Sfx.Play(SfxEvent.Cough); break;
+            case "bark": G.Sfx.Play(SfxEvent.Bark); break;
+            case "hum": _ = Hum(); break;
             case "sign":
                 _permanentSign = true;
-                G.Sfx.Play(SfxEvent.Ending);
+                G.Sfx.Play(SfxEvent.SignSlap);
+                _ = Flash(0.4f);
+                break;
+            default:
+                if (cue.StartsWith("staff_highlight:")) _staff.SetHighlight(cue["staff_highlight:".Length..]);
                 break;
         }
     }
 
-    private async Task Knock()
+    private async Task Hum()
     {
-        for (int i = 0; i < 2; i++)
-        {
-            _flash.Color = new Color(1, 1, 1, 0.25f);
-            await UiKit.Wait(this, 0.08);
-            _flash.Color = new Color(1, 1, 1, 0);
-            await UiKit.Wait(this, 0.12);
-            G.Sfx.Play(SfxEvent.Knock);
-        }
+        G.Sfx.Play(SfxEvent.Hum1);
+        await UiKit.Wait(this, 0.5);
+        G.Sfx.Play(SfxEvent.Hum2);
     }
 
-    /// <summary>Reception desk props (placeholders): the agency sign and, after the intro, the three request folders.</summary>
-    private void PaintDesk(Painter p)
+    private async Task Flash(float strength)
     {
-        if (_game.Visible) return;
-        var bold = G.Theme.GetFont("bold", "Fonts");
-        bool permanent = _permanentSign || Save.EndingDone;
-        var sign = new Rect2(700, 22, 680, 76);
-        if (_hub.Visible || _dialogue.Visible)
-        {
-            Art.DrawSign(p, sign, permanent);
-            p.DrawString(bold, sign.Position + new Vector2(0, 54), G.T(permanent ? "sign.permanent" : "sign.trial"), HorizontalAlignment.Center, sign.Size.X, 40, permanent ? UiKit.Gold : UiKit.PhoneInk);
-        }
-        if ((_propsOnDesk || Save.IntroDone) && (_hub.Visible || _dialogue.Visible))
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                var r = new Rect2(780 + i * 120, 950, 110, 90);
-                bool done = Save.FirstCleared[i];
-                Art.DrawFolder(p, r, done ? new Color(0.6f, 0.75f, 0.45f) : null);
-                if (done) p.DrawString(bold, r.Position + new Vector2(0, 74), "✓", HorizontalAlignment.Center, r.Size.X, 40, UiKit.PhoneInk);
-            }
-        }
+        _flash.Color = new Color(1, 1, 1, strength);
+        var tw = _flash.CreateTween();
+        tw.TweenProperty(_flash, "color:a", 0f, G.ReduceMotion ? 0.05 : 0.3);
+        await ToSignal(tw, Tween.SignalName.Finished);
+    }
+
+    /// <summary>CLOSED -> OPEN with one quick flash and the board-slap sound; only then the game starts (III.C2).</summary>
+    private async Task OpenSign()
+    {
+        SignOpen = true;
+        G.Sfx.Play(SfxEvent.SignSlap);
+        Room("title");
+        await Flash(0.6f);
+        await UiKit.Wait(this, 0.5);
     }
 
     // ------------------------------------------------------------------ title -> story
@@ -337,15 +368,17 @@ public partial class MainScene : Control
     private async Task NewGame()
     {
         if (_busy) return;
-        if (Save.HasGame && !await Modals.Confirm(this, G.T("title.confirm_new"))) return;
+        if (Save.HasGame && !await Modals.Confirm(this, G.T("title.confirm_new"))) return;   // confirm before the sign flips
         _busy = true;
         try
         {
+            await OpenSign();
             G.StartNewSave();
             _openSeen.Clear();
             _permanentSign = false;
-            _propsOnDesk = false;
             HideAll();
+            Room("office");
+            _dialogue.ResetStage();
             await _dialogue.Play("intro");
             Save.IntroDone = true;
             G.Persist();
@@ -355,11 +388,15 @@ public partial class MainScene : Control
         finally { _busy = false; ShowTitle(); }
     }
 
-    private async Task ContinueGame()
+    private async Task LoadGame()
     {
         if (_busy || !Save.HasGame) return;
         _busy = true;
-        try { await HubLoop(); }
+        try
+        {
+            await OpenSign();
+            await HubLoop();
+        }
         finally { _busy = false; ShowTitle(); }
     }
 
@@ -371,7 +408,7 @@ public partial class MainScene : Control
         return null;
     }
 
-    // ------------------------------------------------------------------ reception
+    // ------------------------------------------------------------------ front desk
 
     private async Task HubLoop()
     {
@@ -394,7 +431,7 @@ public partial class MainScene : Control
                     break;
                 }
                 case "staff":
-                    await OpenStaffRoom(false);
+                    await OpenStaffRoom();
                     break;
                 case "settings":
                     await Modals.Settings(this, allowReset: true);
@@ -409,6 +446,7 @@ public partial class MainScene : Control
     private async Task<string> ShowHub()
     {
         HideAll();
+        Room("office");
         _hub.Visible = true;
         RefreshHub();
         _hubTcs = new TaskCompletionSource<string>();
@@ -420,14 +458,15 @@ public partial class MainScene : Control
 
     private void RefreshHub()
     {
-        _hubTitle.Text = G.T("hub.title");
         _hubFlesh.Text = G.F("hub.flesh", Save.Flesh);
         var next = NextRequest();
-        _hubStatus.Text = next is { } n ? G.F("hub.next_desc", G.T($"level.{n}.name"), G.T($"speaker.{Levels.Get(n).ClientId}")) : G.T("hub.all_done");
+        _hubStatus.Text = next is { } n
+            ? G.F("hub.next_desc", G.T($"speaker.{Levels.Get(n).ClientId}"), G.T($"request.l{n}"))
+            : G.T("hub.all_done");
         foreach (Node c in _hubButtons.GetChildren()) c.QueueFree();
         void Add(string text, string action, bool enabled = true)
         {
-            var b = UiKit.Button(text, () => _hubTcs?.TrySetResult(action), 32, new Vector2(680, 70));
+            var b = UiKit.Button(text, () => _hubTcs?.TrySetResult(action), 28, new Vector2(390, 84));
             b.Disabled = !enabled;
             _hubButtons.AddChild(b);
         }
@@ -442,44 +481,72 @@ public partial class MainScene : Control
     private async Task CheckPending()
     {
         if (Save.FirstCleared[0] && !Save.EdgarIntroSeen) await EdgarJoins();
-        if (Save.FirstCleared[1] && !Save.MaggieIntroSeen) await MaggieJoins(false);
+        if (Save.FirstCleared[1] && !Save.MaggieIntroSeen) await MaggieJoins();
         if (Save.FirstCleared[2] && !Save.EndingDone && Save.FirstCleared[0] && Save.FirstCleared[1]) await RunEnding();
     }
 
-    private async Task OpenStaffRoom(bool tutorial)
+    private async Task OpenStaffRoom(StaffId? start = null)
     {
         HideAll();
-        await _staff.Show(_dialogue, tutorial && !Save.StaffRoomTutorialDone);
+        await _staff.Show(start);
     }
 
+    /// <summary>Edgar joins in the staff room (his scene behind the lines), then the staff-room lesson.</summary>
     private async Task EdgarJoins()
     {
         HideAll();
+        _staff.ShowScene(StaffId.Edgar);
+        _dialogue.ResetStage();
+        _dialogue.HidePortraits = true;
         await _dialogue.Play("l1_join");
         Save.EdgarIntroSeen = true;
+        if (!Save.StaffRoomTutorialDone)
+        {
+            await _dialogue.Play("staffroom_tut");
+            Save.StaffRoomTutorialDone = true;
+        }
+        _dialogue.HidePortraits = false;
         G.Persist();
-        await OpenStaffRoom(true);
+        _staff.SetHighlight(null);
+        await OpenStaffRoom(StaffId.Edgar);
     }
 
-    private async Task MaggieJoins(bool offerStaffRoom)
+    /// <summary>Maggie joins (insurance lesson on the plates), then the optional upgrade in the staff room.</summary>
+    private async Task MaggieJoins()
     {
         HideAll();
+        _staff.ShowScene(StaffId.Maggie);
+        _dialogue.ResetStage();
+        _dialogue.HidePortraits = true;
         await _dialogue.Play("l2_join");
+        _dialogue.HidePortraits = false;
         Save.MaggieIntroSeen = true;
         G.Persist();
-        if (offerStaffRoom && await Modals.Choice(this, "", G.T("join.maggie_choice"), G.T("hub.staff"), G.T("results.reception")) == 0)
-            await OpenStaffRoom(false);
+        _staff.SetHighlight(null);
+        await OpenStaffRoom(StaffId.Maggie);
     }
 
+    /// <summary>Ending (CDD N5): client replies (photo flip, tape, postcard), staff closing lines, the sign, Morta's
+    /// request, then the epilogue postcard. Return to the agency / credits.</summary>
     private async Task RunEnding()
     {
         HideAll();
+        Room("office");
+        _dialogue.ResetStage();
         await _dialogue.Play("ending_a");
-        _permanentSign = true;
         await _dialogue.Play("ending_b");
+        await _interaction.Run("photo");
+        await _dialogue.Play("ending_b2");
+        await _interaction.Run("tape");
+        await _dialogue.Play("ending_c");
+        _permanentSign = true;
         Save.EndingDone = true;
         G.Persist();
-        _hub.Visible = true;   // the reception with the new sign behind the box
+        await _dialogue.Play("epilogue_a");
+        await _interaction.Run("postcard");
+        await _dialogue.Play("epilogue_b");
+        _dialogue.ResetStage();
+        _hub.Visible = true;   // the front desk behind the box
         while (await Modals.Choice(this, G.T("ending.title"), G.T("ending.body"), G.T("ending.return"), G.T("ending.credits")) == 1)
             await Modals.Info(this, G.T("ending.credits"), G.T("credits.body"), G.T("common.back"));
         _hub.Visible = false;
@@ -490,17 +557,27 @@ public partial class MainScene : Control
     /// <summary>Story mode: one client request from story to results (and recruitment / ending on a first clear).</summary>
     private async Task RunRequest(int n)
     {
-        var def = Levels.Get(n);
         HideAll();
-        if (!Save.FirstCleared[n - 1] && _openSeen.Add(n)) await _dialogue.Play($"l{n}_open");
+        Room("office");
+        if (!Save.FirstCleared[n - 1] && _openSeen.Add(n))
+        {
+            _dialogue.ResetStage();
+            if (n == 1)
+            {
+                await _dialogue.Play("l1_open_a");
+                await _interaction.Run("door");
+                await _dialogue.Play("l1_open_b");
+            }
+            else await _dialogue.Play($"l{n}_open");
+        }
         if (!Save.TutorialDone[n - 1])
         {
             G.ApplyVariant(n);
+            Room("play");
             _game.Visible = true;
             await Tutorials.Run(_game, Levels.ForPlay(n), Save.Staff, Save.Settings.AssistArchive);
             Save.TutorialDone[n - 1] = true;
             G.Persist();
-            if (G.Story.Has($"l{n}_tut_after")) { _game.Visible = false; await _dialogue.Play($"l{n}_tut_after"); }
         }
         await PlayLoop(n, story: true);
     }
@@ -516,44 +593,36 @@ public partial class MainScene : Control
 
     private async Task PlayLoop(int n, bool story)
     {
-        bool briefed = !story;
         while (true)
         {
             G.ApplyVariant(n);
             var level = Levels.ForPlay(n);
             HideAll();
+            Room("play");
             _game.Visible = true;
             _game.SetupLevel(level, Save.Staff);
-            if (!briefed)
-            {
-                briefed = true;
-                await Modals.Info(this, G.T($"level.{n}.name"), G.F("objective.body", level.ArchiveGoal, (int)level.MainSeconds, _game.DevRuleText), G.T("objective.start"));
-            }
+            // the objective shows before every countdown, retries and replays included (CDD III.C4)
+            string body = G.F("objective.body", level.ArchiveGoal, (int)level.MainSeconds, _game.DevRuleText);
+            if (level.Measures) body += "\n\n" + G.T("hint.measure");
+            await Modals.Info(this, G.T($"level.{n}.name"), body, G.T("objective.start"));
             await Countdown();
             var (r, report) = await PlayRun(level, story ? "story" : "quick");
-            if (r.Reason == EndReason.Retry) continue;          // reshuffled, straight back to the countdown
+            if (r.Reason == EndReason.Retry) continue;          // reshuffled, straight back to the objective
             if (r.Reason == EndReason.Quit) return;
 
             AfterResult choice;
             if (story)
             {
-                if (r.Won)
-                {
-                    // the story interaction sits between the WIN lines (script order), then results
-                    _game.Visible = false;
-                    await _dialogue.Play($"l{n}_win_a");
-                    await _interaction.Run(n, level.ClientId);
-                    await _dialogue.Play($"l{n}_win_b");
-                }
-                else
-                {
-                    await _dialogue.Play($"l{n}_fail");
-                }
+                _game.Visible = false;
+                Room("office");
+                _dialogue.ResetStage();
+                if (r.Won) await WinScenes(n, report.FirstClear, level.ClientId);
+                else await _dialogue.Play($"l{n}_fail");
                 choice = await Results(r, report, story: true);
                 if (r.Won && report.FirstClear)
                 {
                     if (n == 1) await EdgarJoins();
-                    else if (n == 2) await MaggieJoins(true);
+                    else if (n == 2) await MaggieJoins();
                     else await RunEnding();
                     return;
                 }
@@ -564,9 +633,38 @@ public partial class MainScene : Control
             {
                 case AfterResult.Retry: continue;
                 case AfterResult.Next when Levels.Next(n) is { } next: n = next; continue;
-                case AfterResult.StaffRoom: await OpenStaffRoom(false); return;
+                case AfterResult.StaffRoom: await OpenStaffRoom(); return;
                 default: return;
             }
+        }
+    }
+
+    /// <summary>Post-level scenes in script order (CDD II.A / N): WIN lines with the interaction between them, the
+    /// final partner (S1-S3), the stamped folder; Morta's foreshadowing only on the first clear.</summary>
+    private async Task WinScenes(int n, bool firstClear, string client)
+    {
+        switch (n)
+        {
+            case 1:
+                await _dialogue.Play("l1_win_a");
+                await _interaction.Run("handkerchief", client);
+                await _dialogue.Play("l1_win_b");
+                if (firstClear) await _dialogue.Play("l1_post");
+                break;
+            case 2:
+                await _dialogue.Play("l2_win_a");
+                await _interaction.Run("xylophone", client);
+                await _dialogue.Play("l2_win_b");
+                break;
+            default:
+                await _dialogue.Play("l3_win_a");
+                await _interaction.Run("nameplate", client);
+                await _dialogue.Play("l3_win_b");
+                await _interaction.Run("nail", client);
+                await _dialogue.Play("l3_win_c");
+                if (firstClear) await _dialogue.Play("l3_post");
+                await _dialogue.Play("l3_stamp");
+                break;
         }
     }
 
@@ -599,55 +697,83 @@ public partial class MainScene : Control
         _countdown.Visible = false;
     }
 
-    // ------------------------------------------------------------------ results (GDD II.J)
+    // ------------------------------------------------------------------ results (CDD II.J / III.C6)
 
     private TaskCompletionSource<AfterResult>? _resultsTcs;
 
+    /// <summary>The results board: stats on the navy board (left), the Flesh breakdown and balance on the pinned paper
+    /// (right), NEW! bottom-left only when something unlocked; buttons below.</summary>
     private async Task<AfterResult> Results(RoundResult r, SettlementReport rep, bool story)
     {
-        _game.Visible = true;
+        HideAll();
+        Room("results");
+        foreach (Node c in _results.GetChildren()) c.QueueFree();
+        _results.Visible = true;
         var tcs = new TaskCompletionSource<AfterResult>();
         _resultsTcs = tcs;
         ResultButtons.Clear();
-        var h = Modals.Open(this, G.T(r.Won ? "results.won" : "results.failed"), 1240);
-        h.Box.AddChild(UiKit.Label(G.T($"level.{r.LevelNumber}.name"), 30, UiKit.Accent, HorizontalAlignment.Center, bold: true));
-        if (!r.Won) h.Box.AddChild(UiKit.Label(G.T("results.fail_line"), 30, UiKit.Ink, HorizontalAlignment.Center));
-        h.Box.AddChild(UiKit.Label(G.F("results.flesh_total", rep.Total), 70, UiKit.Gold, HorizontalAlignment.Center, bold: true));
+        ResultsShowNew = rep.UnlockKeys.Count > 0;
 
-        var breakdown = new VBoxContainer();
-        breakdown.AddThemeConstantOverride("separation", 0);
-        void Line(string text, Color c) => breakdown.AddChild(UiKit.Label(text, 28, c, HorizontalAlignment.Center));
-        Line(G.F("results.correct", r.Correct, r.FleshFromCorrect), UiKit.Ink);
-        if (r.FleshLost > 0) Line(G.F("results.errors", r.Wrong, r.FleshLost), UiKit.Bad);
-        Line(G.F("results.archives", r.ArchivedCount, r.FleshFromArchives), UiKit.Ink);
-        if (rep.ClearFlesh > 0) Line(G.F("results.clear", rep.ClearFlesh), UiKit.Good);
-        if (rep.FirstClearFlesh > 0) Line(G.F("results.first_clear", rep.FirstClearFlesh), UiKit.Good);
-        h.Box.AddChild(breakdown);
-
-        var stats = new GridContainer { Columns = 3 };
-        stats.AddThemeConstantOverride("h_separation", 50);
-        stats.AddThemeConstantOverride("v_separation", 4);
-        string[] cells =
+        var board = new Color(39 / 255f, 32 / 255f, 79 / 255f);
+        var paperInk = new Color(0.16f, 0.12f, 0.2f);
+        Label L(string text, int size, Color col, float x, float y, float w, float h, HorizontalAlignment a = HorizontalAlignment.Left, bool bold = false)
         {
-            G.F("results.archived", r.ArchivedCount, r.ArchiveGoal),
-            G.F("results.accuracy", r.Accuracy * 100),
-            G.F("results.best_streak", r.BestStreak, r.StreakTarget),
-            G.F("results.attempts", r.ArchiveAttempts),
-            G.F("results.time_left", r.TimeLeft),
-            G.F("results.timeouts", r.Timeouts),
-        };
-        foreach (var c in cells) stats.AddChild(UiKit.Label(c, 26, UiKit.InkDim));
-        var statsRow = new CenterContainer();
-        statsRow.AddChild(stats);
-        h.Box.AddChild(statsRow);
-        h.Box.AddChild(UiKit.Label(G.F("results.balance", rep.Balance), 32, UiKit.Gold, HorizontalAlignment.Center, bold: true));
-        foreach (var k in rep.UnlockKeys) h.Box.AddChild(UiKit.Label("★ " + G.T(k), 28, UiKit.Good, HorizontalAlignment.Center, bold: true));
+            var l = UiKit.Label(text, size, col, a, bold);
+            UiKit.Place(l, x, y, w, h);
+            l.ClipText = false;
+            _results.AddChild(l);
+            return l;
+        }
+        if (!ResultsShowNew)
+            _results.AddChild(UiKit.Place(new ColorRect { Color = board, MouseFilter = MouseFilterEnum.Ignore }, 225, 740, 290, 175));   // the NEW! burst is painted in
+
+        // left: headline + stats on the board
+        L(G.T(r.Won ? "results.won" : "results.failed"), 64, r.Won ? UiKit.Gold : UiKit.Bad, 270, 300, 900, 84, bold: true);
+        L(G.T($"level.{r.LevelNumber}.name"), 32, UiKit.Accent, 272, 380, 900, 48, bold: true);
+        if (!r.Won) L(G.T("results.fail_line"), 28, UiKit.Ink, 272, 430, 900, 44);
+        string[] stats = r.Won
+            ? new[]
+            {
+                G.F("results.archived", r.ArchivedCount, r.ArchiveGoal),
+                G.F("results.accuracy", r.Accuracy * 100),
+                G.F("results.best_streak", r.BestStreak, r.StreakTarget),
+                G.F("results.attempts", r.ArchiveAttempts),
+                G.F("results.time_left", r.TimeLeft),
+                G.F("results.timeouts", r.Timeouts),
+            }
+            : new[]
+            {
+                G.F("results.archived", r.ArchivedCount, r.ArchiveGoal),
+                G.F("results.best_streak", r.BestStreak, r.StreakTarget),
+                G.F("results.kept", rep.Total),
+            };
+        float sy = r.Won ? 450 : 490;
+        foreach (var s in stats) { L(s, 34, UiKit.Ink, 280, sy, 820, 50); sy += 52; }
+        if (ResultsShowNew)
+        {
+            float uy = 760;
+            foreach (var k in rep.UnlockKeys) { L(G.T(k), 30, UiKit.Good, 520, uy, 600, 46, bold: true); uy += 46; }
+        }
+
+        // right: Flesh breakdown on the pinned paper
+        float px = 1300, pw = 300, py = 360;
+        L(G.T("results.flesh_title"), 34, UiKit.Wine, px, py, pw, 50, HorizontalAlignment.Center, true); py += 64;
+        void P(string text, Color c) { L(text, 24, c, px, py, pw, 40, HorizontalAlignment.Center); py += 42; }
+        P(G.F("results.correct", r.Correct, r.FleshFromCorrect), paperInk);
+        if (r.FleshLost > 0) P(G.F("results.errors", r.Wrong, r.FleshLost), UiKit.BadDark);
+        P(G.F("results.archives", r.ArchivedCount, r.FleshFromArchives), paperInk);
+        if (rep.ClearFlesh > 0) P(G.F("results.clear", rep.ClearFlesh), UiKit.GoodDark);
+        if (rep.FirstClearFlesh > 0) P(G.F("results.first_clear", rep.FirstClearFlesh), UiKit.GoodDark);
+        py += 10;
+        L(G.F("results.flesh_total", rep.Total), 46, UiKit.Wine, px, py, pw, 60, HorizontalAlignment.Center, true); py += 70;
+        L(G.F("results.balance", rep.Balance), 28, paperInk, px, py, pw, 44, HorizontalAlignment.Center, true);
 
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", 24);
+        UiKit.Place(row, 0, 960, 1920, 100);
         void Btn(AfterResult a, string key)
         {
-            var b = UiKit.Button(G.T(key), () => { h.Close(); tcs.TrySetResult(a); }, 30, new Vector2(300, 76));
+            var b = UiKit.Button(G.T(key), () => tcs.TrySetResult(a), 32, new Vector2(360, 96));
             ResultButtons[a] = b;
             row.AddChild(b);
         }
@@ -667,12 +793,30 @@ public partial class MainScene : Control
             if (Levels.Next(r.LevelNumber).HasValue) Btn(AfterResult.Next, "results.next");
             Btn(AfterResult.Title, "results.title");
         }
-        h.Box.AddChild(row);
+        _results.AddChild(row);
         var first = ResultButtons.Values.First();
-        ModalKeys.Attach(h.Root, k => { if (k is Key.Enter or Key.KpEnter) first.EmitSignal(BaseButton.SignalName.Pressed); });
+        var keys = new ResultKeys { OnEnter = () => first.EmitSignal(BaseButton.SignalName.Pressed) };
+        _results.AddChild(keys);
         var choice = await tcs.Task;
         _resultsTcs = null;
         ResultButtons.Clear();
+        _results.Visible = false;
+        foreach (Node c in _results.GetChildren()) c.QueueFree();
         return choice;
+    }
+
+    /// <summary>Enter presses the first results button (keyboard players).</summary>
+    private partial class ResultKeys : Node
+    {
+        public Action? OnEnter;
+        public override void _Input(InputEvent ev)
+        {
+            if (Modals.AnyOpen) return;
+            if (ev is InputEventKey { Pressed: true, Echo: false } k && k.Keycode is Key.Enter or Key.KpEnter)
+            {
+                GetViewport()?.SetInputAsHandled();
+                OnEnter?.Invoke();
+            }
+        }
     }
 }

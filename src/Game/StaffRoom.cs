@@ -4,130 +4,343 @@ using Zinder.Core;
 namespace Zinder.Game;
 
 /// <summary>
-/// Staff room (GDD II.I / III.A): Edgar's exam table on the left, Maggie's counter on the right; a locked spot shows an
-/// empty workstation. Each station shows name, portrait, level, current and next effect, price, Flesh balance,
-/// Upgrade (disabled with the shortfall when funds are short; MAX at level 3). Upgrades check the balance first and
-/// save immediately. Mouse is enabled here.
+/// Staff room (CDD V5.2 II.I / III.C3). One scene per staff member: their full-body art and station on the left, the
+/// upgrade folder on the right (name, level, current and next effect, price, Upgrade / MAX / shortfall), five portrait
+/// frames top-right (Edgar, Maggie, then three "?" placeholders). Switch staff by clicking an unlocked portrait, the
+/// side arrows, the screen edges, or a drag-swipe; the scene slides and input is ignored meanwhile. It never loops and
+/// never switches to a locked member (a locked portrait is greyscale and shows "Not unlocked yet"; "?" says
+/// "Coming soon"). Upgrades check the balance and save immediately. Mouse is enabled here; clickables glow on hover.
 /// </summary>
 public partial class StaffRoom : Control
 {
     static GameRoot G => GameRoot.I;
     static SaveData Save => G.Save;
+    static readonly StaffId[] Order = { StaffId.Edgar, StaffId.Maggie };
 
-    private Control _ui = null!;
+    private Control _scene = null!, _ui = null!, _frames = null!;
+    private Label _flesh = null!, _toast = null!;
+    private Button _back = null!;
+    private Painter _arrowL = null!, _arrowR = null!;
     private TaskCompletionSource? _tcs;
+    private int _index;
+    private bool _sliding, _interactive;
     private string? _flash;
-    private StaffId _flashFor;
+    private Vector2? _dragFrom;
+    private float _toastLeft;
+    private string? _highlight;   // "edgar" / "maggie": recruit tutorial highlight on the portrait and ability text
 
     public bool Open => _tcs != null;
-    public Button? DevBack { get; private set; }
+    public Button? DevBack => _back;
     public readonly Dictionary<StaffId, Button> DevUpgrade = new();
+    public StaffId DevCurrent => Order[_index];
+    public bool DevSliding => _sliding;
+    public string DevToast => _toastLeft > 0 ? _toast.Text : "";
+
+    static readonly Dictionary<Texture2D, Texture2D> GreyCache = new();
+
+    /// <summary>A locked staff portrait: the head crop converted to greyscale once (CDD III.C3 黑白头像).</summary>
+    static Texture2D GreyHead(Texture2D tex, Rect2 region)
+    {
+        if (GreyCache.TryGetValue(tex, out var cached)) return cached;
+        var img = tex.GetImage();
+        if (img.IsCompressed()) img.Decompress();
+        var r = new Rect2I((int)region.Position.X, (int)region.Position.Y, (int)region.Size.X, (int)region.Size.Y).Intersection(new Rect2I(0, 0, img.GetWidth(), img.GetHeight()));
+        img = img.GetRegion(r);
+        img.Convert(Image.Format.Rgba8);
+        for (int y = 0; y < img.GetHeight(); y++)
+            for (int x = 0; x < img.GetWidth(); x++)
+            {
+                var c = img.GetPixel(x, y);
+                float g = (c.R * 0.3f + c.G * 0.59f + c.B * 0.11f) * 0.85f;
+                img.SetPixel(x, y, new Color(g, g, g, c.A));
+            }
+        var t = ImageTexture.CreateFromImage(img);
+        GreyCache[tex] = t;
+        return t;
+    }
 
     public override void _Ready()
     {
         Size = new Vector2(1920, 1080);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddChild(UiKit.Place(new ColorRect { Color = new Color(0.06f, 0.04f, 0.08f, 0.55f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
-        AddChild(UiKit.Place(new Painter { Paint = PaintRoom }, 0, 0, 1920, 1080));
-        _ui = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
-        AddChild(_ui);
+        var bg = V52.Tex("bg/staff_room.png");
+        if (bg != null) AddChild(UiKit.Place(new TextureRect { Texture = bg, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
+        else AddChild(UiKit.Place(new ColorRect { Color = new Color(0.06f, 0.2f, 0.2f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
+        _scene = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
+        AddChild(_scene);
+
+        _frames = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
+        AddChild(_frames);
+
+        var leftTex = Art.Ui("left_arrow.png");
+        var rightTex = Art.Ui("right_arrow.png");
+        _arrowL = ArrowButton(leftTex, "←", new Rect2(20, 470, 110, 110), () => Switch(-1));
+        _arrowR = ArrowButton(rightTex, "→", new Rect2(1790, 470, 110, 110), () => Switch(+1));
+
+        _back = UiKit.Button("", () => { if (_interactive) _tcs?.TrySetResult(); }, 30, new Vector2(300, 84));
+        UiKit.Place(_back, 24, 20, 300, 84);
+        AddChild(_back);
+        _flesh = UiKit.Label("", 40, UiKit.Gold, HorizontalAlignment.Left, bold: true);
+        _flesh.AddThemeConstantOverride("outline_size", 8);
+        _flesh.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.1f));
+        UiKit.Place(_flesh, 350, 28, 560, 70);
+        AddChild(_flesh);
+        _toast = UiKit.Label("", 36, Colors.White, HorizontalAlignment.Center, bold: true);
+        _toast.AddThemeConstantOverride("outline_size", 10);
+        _toast.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.1f));
+        UiKit.Place(_toast, 0, 230, 1920, 60);
+        AddChild(_toast);
         G.LanguageChanged += () => { if (Visible) Build(); };
     }
 
-    /// <summary>Shows the room until Back. <paramref name="tutorial"/> plays the first-visit lines.</summary>
-    public async Task Show(DialogueOverlay dialogue, bool tutorial)
+    private Painter ArrowButton(Texture2D? tex, string glyph, Rect2 r, Action onClick)
     {
+        bool hover = false;
+        var p = new Painter { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, Animated = true };
+        p.Paint = q =>
+        {
+            var rr = new Rect2(Vector2.Zero, q.Size);
+            if (hover) q.DrawCircle(q.Size / 2, q.Size.X * 0.55f, new Color(0.83f, 0.93f, 0.2f, 0.35f));
+            if (tex != null) Art.DrawFit(q, tex, rr);
+            else q.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, q.Size.Y * 0.8f), glyph, HorizontalAlignment.Center, q.Size.X, 90, UiKit.Gold);
+        };
+        p.MouseEntered += () => hover = true;
+        p.MouseExited += () => hover = false;
+        p.GuiInput += ev => { if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) { p.AcceptEvent(); onClick(); } };
+        UiKit.Place(p, r.Position.X, r.Position.Y, r.Size.X, r.Size.Y);
+        AddChild(p);
+        return p;
+    }
+
+    /// <summary>Shows one staff member's scene without the controls (recruit dialogue plays on top).</summary>
+    public void ShowScene(StaffId id, string? highlight = null)
+    {
+        _index = Array.IndexOf(Order, id);
+        _highlight = highlight;
+        _interactive = false;
         Visible = true;
         Build();
-        if (tutorial)
-        {
-            await dialogue.Play("staffroom_tut");
-            Save.StaffRoomTutorialDone = true;
-            G.Persist();
-        }
+    }
+
+    public void SetHighlight(string? who)
+    {
+        _highlight = who;
+        if (Visible) Build();
+    }
+
+    /// <summary>Shows the room until Back. Starts on <paramref name="start"/> (or the first unlocked member).</summary>
+    public async Task Show(StaffId? start = null)
+    {
+        if (start is { } s && Unlocked(s)) _index = Array.IndexOf(Order, s);
+        else if (!Unlocked(Order[_index])) _index = 0;
+        _interactive = true;
+        Visible = true;
+        Build();
         _tcs = new TaskCompletionSource();
         await _tcs.Task;
         _tcs = null;
+        _interactive = false;
+        _highlight = null;
         Visible = false;
+    }
+
+    static bool Unlocked(StaffId id) => Economy.Level(Save, id) > 0;
+
+    public override void _Process(double delta)
+    {
+        if (_toastLeft > 0)
+        {
+            _toastLeft -= (float)delta;
+            _toast.Modulate = new Color(1, 1, 1, Mathf.Clamp(_toastLeft / 0.3f, 0, 1));
+        }
     }
 
     public override void _Input(InputEvent ev)
     {
-        if (Visible && _tcs != null && !Modals.AnyOpen && ev is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape })
+        if (!Visible || _tcs == null || Modals.AnyOpen) return;
+        if (ev is InputEventKey { Pressed: true, Echo: false } k)
         {
-            GetViewport()?.SetInputAsHandled();
-            _tcs.TrySetResult();
+            if (k.Keycode == Key.Escape) { GetViewport()?.SetInputAsHandled(); _tcs.TrySetResult(); }
+            else if (k.Keycode is Key.Left or Key.A) { GetViewport()?.SetInputAsHandled(); Switch(-1); }
+            else if (k.Keycode is Key.Right or Key.D) { GetViewport()?.SetInputAsHandled(); Switch(+1); }
         }
+    }
+
+    /// <summary>Screen edges and drag-swipes switch staff (clicks on the folder, buttons or frames never do).</summary>
+    public override void _GuiInput(InputEvent ev)
+    {
+        if (!_interactive) return;
+        if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+        {
+            if (mb.Pressed) _dragFrom = mb.Position;
+            else if (_dragFrom is { } from)
+            {
+                _dragFrom = null;
+                float dx = mb.Position.X - from.X;
+                if (Mathf.Abs(dx) > 120) Switch(dx < 0 ? +1 : -1);
+                else if (mb.Position.X < 140) Switch(-1);
+                else if (mb.Position.X > 1780) Switch(+1);
+            }
+        }
+    }
+
+    private void Toast(string text)
+    {
+        _toast.Text = text;
+        _toastLeft = 1.6f;
+        G.Sfx.Play(SfxEvent.Popup);
+    }
+
+    /// <summary>Moves to the next / previous unlocked member, if any (no looping).</summary>
+    public void Switch(int dir)
+    {
+        if (_sliding || !_interactive) return;
+        int to = _index + dir;
+        if (to < 0 || to >= Order.Length || !Unlocked(Order[to])) return;
+        _ = SlideTo(to, dir);
+    }
+
+    public void SelectPortrait(int slot)
+    {
+        if (_sliding || !_interactive) return;
+        if (slot >= Order.Length) { Toast(G.T("staff.coming_soon")); return; }
+        if (!Unlocked(Order[slot])) { Toast(G.T("staff.not_unlocked")); return; }
+        if (slot != _index) _ = SlideTo(slot, slot > _index ? 1 : -1);
+    }
+
+    private async Task SlideTo(int to, int dir)
+    {
+        _sliding = true;
+        G.Sfx.Play(SfxEvent.StaffSlide);
+        float d = G.ReduceMotion ? 0.05f : 0.32f;
+        var tw = _scene.CreateTween();
+        tw.TweenProperty(_scene, "position:x", -dir * 1920f, d).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        await ToSignal(tw, Tween.SignalName.Finished);
+        _index = to;
+        Build();
+        _scene.Position = new Vector2(dir * 1920f, 0);
+        var tw2 = _scene.CreateTween();
+        tw2.TweenProperty(_scene, "position:x", 0f, d).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+        await ToSignal(tw2, Tween.SignalName.Finished);
+        _sliding = false;
     }
 
     private void Build()
     {
-        foreach (Node c in _ui.GetChildren()) c.QueueFree();
+        foreach (Node c in _scene.GetChildren()) c.QueueFree();
+        foreach (Node c in _frames.GetChildren()) c.QueueFree();
         DevUpgrade.Clear();
-        var title = UiKit.Label(G.T("staff.title"), 56, UiKit.Gold, HorizontalAlignment.Center, bold: true);
-        UiKit.Place(title, 0, 24, 1920, 80);
-        _ui.AddChild(title);
-        DevBack = UiKit.Button(G.T("staff.back"), () => _tcs?.TrySetResult(), 28, new Vector2(320, 66));
-        UiKit.Place(DevBack, 30, 30, 320, 66);
-        _ui.AddChild(DevBack);
-        var flesh = UiKit.Label(G.F("staff.flesh", Save.Flesh), 36, UiKit.Gold, HorizontalAlignment.Right, bold: true);
-        UiKit.Place(flesh, 1380, 30, 500, 66);
-        _ui.AddChild(flesh);
-        BuildStation(StaffId.Edgar, 60);
-        BuildStation(StaffId.Maggie, 990);
-    }
-
-    private void BuildStation(StaffId id, float x)
-    {
-        int lv = Economy.Level(Save, id);
+        var id = Order[_index];
         string key = id == StaffId.Edgar ? "edgar" : "maggie";
-        var stationLabel = UiKit.Label(G.T($"staff.station_{key}"), 26, UiKit.InkDim, HorizontalAlignment.Center);
-        UiKit.Place(stationLabel, x, 900, 870, 40);
-        _ui.AddChild(stationLabel);
+        int lv = Economy.Level(Save, id);
 
-        if (lv == 0)
+        _back.Text = G.T("staff.back");
+        _back.Visible = _interactive;
+        _flesh.Text = G.F("staff.flesh", Save.Flesh);
+        _arrowL.Visible = _interactive && _index > 0 && Unlocked(Order[_index - 1]);
+        _arrowR.Visible = _interactive && _index < Order.Length - 1 && Unlocked(Order[_index + 1]);
+
+        // station + full-body art (left)
+        var desk = V52.Tex($"staff/{key}_desk.png");
+        if (desk != null) _scene.AddChild(UiKit.Place(new TextureRect { Texture = desk, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect, MouseFilter = MouseFilterEnum.Ignore }, 250, 600, 760, 430));
+        var body = V52.Character(key);
+        if (body != null)
         {
-            var locked = UiKit.Wrapped(G.T($"staff.locked_{key}"), 32, UiKit.InkDim, HorizontalAlignment.Center);
-            UiKit.Place(locked, x + 80, 400, 710, 200);
-            _ui.AddChild(locked);
-            return;
+            var art = new TextureRect { Texture = body, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore };
+            _scene.AddChild(UiKit.Place(art, 80, 150, 560, 920));
+        }
+        else
+        {
+            var npc = new NpcView { Framed = true, Npc = key, ShowName = false };
+            _scene.AddChild(UiKit.Place(npc, 120, 200, 460, 700));
         }
 
-        var npc = new NpcView { Framed = true, Npc = key, ShowName = true };
-        UiKit.Place(npc, x + 10, 130, 360, 560);
-        _ui.AddChild(npc);
-        npc.Refresh();
-
-        var panel = new PanelContainer();
-        UiKit.Place(panel, x + 380, 130, 490, 0);
-        _ui.AddChild(panel);
-        var col = new VBoxContainer();
-        col.AddThemeConstantOverride("separation", 10);
-        panel.AddChild(col);
-        col.AddChild(UiKit.Label(G.T($"speaker.{key}"), 38, UiKit.Gold, bold: true));
-        col.AddChild(Wrap(G.T($"staff.role_{key}"), 22, UiKit.InkDim));
-        col.AddChild(UiKit.Label(G.F("staff.level", lv, GameConfig.StaffMaxLevel), 30, UiKit.Ink, bold: true));
-        col.AddChild(Wrap(G.F("staff.current", Effect(id, lv)), 24, UiKit.Ink));
+        // upgrade folder (right)
+        var folderTex = V52.Tex("ui/folder.png");
+        var folderR = new Rect2(1000, 300, 860, 678);
+        if (folderTex != null) _scene.AddChild(UiKit.Place(new TextureRect { Texture = folderTex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Stop }, folderR.Position.X, folderR.Position.Y, folderR.Size.X, folderR.Size.Y));
+        else _scene.AddChild(UiKit.Place(new Panel { MouseFilter = MouseFilterEnum.Ignore }, folderR.Position.X, folderR.Position.Y, folderR.Size.X, folderR.Size.Y));
+        var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 8);
+        UiKit.Place(col, folderR.Position.X + 60, folderR.Position.Y + 110, folderR.Size.X - 120, folderR.Size.Y - 140);
+        _scene.AddChild(col);
+        var ink = UiKit.PhoneInk;
+        col.AddChild(UiKit.Label(G.T($"speaker.{key}"), 50, UiKit.Wine, bold: true));
+        col.AddChild(Wrap(G.T($"staff.role_{key}"), 24, UiKit.PhoneDim));
+        col.AddChild(UiKit.Label(G.F("staff.level", lv, GameConfig.StaffMaxLevel), 34, ink, bold: true));
+        var current = Wrap(G.F("staff.current", Effect(id, Math.Max(1, lv))), 28, ink);
+        if (_highlight == key)
+        {
+            var hl = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            hl.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(0.83f, 0.93f, 0.2f, 0.55f), 10, UiKit.Wine, 3, 10));
+            hl.AddChild(current);
+            col.AddChild(hl);
+        }
+        else col.AddChild(current);
         if (lv < GameConfig.StaffMaxLevel)
         {
             int cost = Economy.NextCost(Save, id);
-            col.AddChild(Wrap(G.F("staff.next", Effect(id, lv + 1)), 24, UiKit.InkDim));
-            col.AddChild(UiKit.Label(G.F("staff.cost", cost), 30, UiKit.Gold, bold: true));
-            var btn = UiKit.Button(G.T("staff.upgrade"), () => Upgrade(id), 30, new Vector2(450, 70));
-            btn.Disabled = Save.Flesh < cost;
+            col.AddChild(Wrap(G.F("staff.next", Effect(id, lv + 1)), 26, UiKit.PhoneDim));
+            col.AddChild(UiKit.Label(G.F("staff.cost", cost), 32, UiKit.Wine, bold: true));
+            var btn = UiKit.Button(G.T("staff.upgrade"), () => Upgrade(id), 32, new Vector2(420, 84));
+            btn.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            btn.Disabled = Save.Flesh < cost || !_interactive;
             col.AddChild(btn);
             DevUpgrade[id] = btn;
-            if (Save.Flesh < cost) col.AddChild(UiKit.Label(G.F("staff.short", cost - Save.Flesh), 24, UiKit.Bad));
+            if (Save.Flesh < cost) col.AddChild(UiKit.Label(G.F("staff.short", cost - Save.Flesh), 26, UiKit.BadDark, bold: true));
         }
-        else col.AddChild(UiKit.Label(G.T("staff.max"), 48, UiKit.Good, HorizontalAlignment.Center, bold: true));
-        if (_flash != null && _flashFor == id) col.AddChild(UiKit.Label(_flash, 30, UiKit.Good, HorizontalAlignment.Center, bold: true));
+        else col.AddChild(UiKit.Label(G.T("staff.max"), 56, UiKit.GoodDark, HorizontalAlignment.Left, bold: true));
+        if (_flash != null) col.AddChild(UiKit.Label(_flash, 30, UiKit.GoodDark, bold: true));
+
+        BuildFrames();
+    }
+
+    /// <summary>Five polaroid frames top-right: Edgar, Maggie (colour when unlocked, greyscale when not), then "?".</summary>
+    private void BuildFrames()
+    {
+        var polaroid = V52.Tex("ui/polaroid.png");
+        const float w = 140, h = 164, gap = 14, y = 50;
+        float x0 = 1890 - 5 * w - 4 * gap;
+        for (int i = 0; i < 5; i++)
+        {
+            int slot = i;
+            var r = new Rect2(x0 + i * (w + gap), y, w, h);
+            bool staff = i < Order.Length;
+            bool unlocked = staff && Unlocked(Order[i]);
+            bool current = staff && i == _index;
+            bool hover = false;
+            var frame = new Painter { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, Animated = true };
+            frame.Paint = q =>
+            {
+                var rr = new Rect2(Vector2.Zero, q.Size);
+                bool hl = staff && _highlight == (Order[slot] == StaffId.Edgar ? "edgar" : "maggie");
+                if (hover || hl) q.DrawRect(rr.Grow(6), new Color(0.83f, 0.93f, 0.2f, hl ? 0.6f + 0.4f * Mathf.Sin(q.Time * 6) : 0.8f), false, 6);
+                if (current) q.DrawRect(rr.Grow(3), UiKit.Accent, false, 4);
+                if (polaroid != null) q.DrawTextureRect(polaroid, rr, false);
+                else q.DrawRect(rr, new Color(0.85f, 0.85f, 0.85f));
+                if (!staff) q.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, q.Size.Y * 0.6f), "?", HorizontalAlignment.Center, q.Size.X, 70, new Color(0.83f, 0.93f, 0.2f));
+            };
+            frame.MouseEntered += () => hover = true;
+            frame.MouseExited += () => hover = false;
+            frame.GuiInput += ev => { if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) { frame.AcceptEvent(); SelectPortrait(slot); } };
+            UiKit.Place(frame, r.Position.X, r.Position.Y, r.Size.X, r.Size.Y);
+            _frames.AddChild(frame);
+            if (staff && V52.Character(Order[i] == StaffId.Edgar ? "edgar" : "maggie") is { } tex)
+            {
+                var ts = tex.GetSize();
+                var region = new Rect2(ts.X * 0.22f, ts.Y * 0.02f, ts.X * 0.56f, ts.X * 0.56f * 1.15f);
+                Texture2D head = unlocked ? new AtlasTexture { Atlas = tex, Region = region } : GreyHead(tex, region);
+                var pic = new TextureRect { Texture = head, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
+                frame.AddChild(UiKit.Place(pic, w * 0.12f, h * 0.08f, w * 0.76f, h * 0.7f));
+            }
+        }
     }
 
     private static Label Wrap(string text, int size, Color color)
     {
         var l = UiKit.Wrapped(text, size, color);
-        l.CustomMinimumSize = new Vector2(440, 0);
+        l.CustomMinimumSize = new Vector2(720, 0);
         return l;
     }
 
@@ -137,28 +350,15 @@ public partial class StaffRoom : Control
 
     private void Upgrade(StaffId id)
     {
+        if (!_interactive) return;
         var r = Economy.TryUpgrade(Save, id);   // checks the balance first
         if (r == UpgradeResult.Ok)
         {
             G.Persist();                         // save immediately
             G.Sfx.Play(SfxEvent.Upgrade);
             _flash = G.T("staff.upgraded");
-            _flashFor = id;
             GetTree().CreateTimer(1.6).Timeout += () => { _flash = null; if (IsInsideTree() && Visible) Build(); };
         }
         Build();
-    }
-
-    private void PaintRoom(Painter p)
-    {
-        // Placeholder props on the reception background until the staff room has its own art.
-        // left: Edgar's exam table + lamp
-        Art.Fill(p, Art.Rect(80, 720, 900, 760), new Color(0.7f, 0.74f, 0.78f), new Color(0.2f, 0.2f, 0.25f), 4);
-        Art.Fill(p, Art.Rect(110, 760, 140, 890), new Color(0.5f, 0.52f, 0.56f));
-        Art.Fill(p, Art.Rect(840, 760, 870, 890), new Color(0.5f, 0.52f, 0.56f));
-        // right: Maggie's counter + plates
-        Art.Fill(p, Art.Rect(1010, 720, 1860, 890), new Color(0.55f, 0.35f, 0.2f), new Color(0.2f, 0.12f, 0.08f), 4);
-        for (int i = 0; i < 3; i++) Art.DrawPlate(p, new Vector2(1700 + i * 18, 700 - i * 6), 34, false);
-        Art.DrawFleshIcon(p, new Vector2(1330, 64), 22);
     }
 }

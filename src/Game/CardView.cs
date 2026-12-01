@@ -5,8 +5,9 @@ namespace Zinder.Game;
 
 /// <summary>
 /// Draws one candidate card from a <see cref="CardSpec"/>. Pure presentation: never judges anything.
-/// L1: eye-count portrait with pupils from the spec. L2: torso with ribs / distractors from the spec.
-/// L3: full-body candidate at its exact height, the scale and the measuring marker.
+/// L1: a V5.2 candidate cropped to the face, pupils drawn into the 5 painted sockets from the spec.
+/// L2: the delivered X-ray for the rib count. L3: a full-body candidate whose skull top is at its exact height,
+/// and the measuring marker (the tombstone column is drawn beside the card by the gameplay screen).
 /// The streak fills the frame mat (never the photo, so target contrast is untouched); a ring around the frame shows
 /// the answer window.
 /// </summary>
@@ -32,8 +33,8 @@ public partial class CardView : Control
     // L3 measuring
     public double? MarkerCm { get; set; }
     public Color MarkerColor { get; set; } = UiKit.Wine;
-    /// <summary>Tutorial: show the band where a release counts.</summary>
-    public bool ShowBand { get; set; }
+    /// <summary>Tutorial: a line from the candidate's skull top out to the tombstone column.</summary>
+    public bool ShowSkullLine { get; set; }
     // tutorial highlights
     public bool HighlightTargets { get; set; }
     public bool HighlightOthers { get; set; }
@@ -96,14 +97,16 @@ public partial class CardView : Control
         {
             case 1: DrawEyes(baseXf); break;
             case 2:
-                Art.DrawTorso(this, Spec.LookId, baseXf);
-                Art.DrawRibItems(this, Spec.Items, baseXf, HighlightTargets, HighlightOthers);
+                V52.DrawXray(this, Spec.TargetCount, baseXf);
+                V52.RingRibs(this, Spec.TargetCount, HighlightTargets, HighlightOthers, baseXf);
                 break;
             default:
-                Art.DrawScale(this, Spec.Level, baseXf);
-                if (ShowBand) Art.DrawBand(this, Spec.HeightCm, Spec.Level.ToleranceCm, 0.5f + 0.5f * Mathf.Sin(_time * 5), baseXf);
-                Art.DrawHeightCandidate(this, Spec.LookId, Spec.HeightCm, Spec.Level.ToleranceCm, baseXf);
-                if (MarkerCm is { } cm) Art.DrawMarker(this, cm, MarkerColor, baseXf);
+                DrawSetTransformMatrix(baseXf);
+                DrawLine(new Vector2(0, HeightRules.FloorY), new Vector2(size.X, HeightRules.FloorY), new Color(0.3f, 0.25f, 0.3f), 3);
+                DrawSetTransformMatrix(Transform2D.Identity);
+                V52.DrawL3Candidate(this, Spec.LookId, Spec.HeightCm, Spec.Hat?.Slot, baseXf);
+                if (ShowSkullLine) DrawSkullLine(baseXf);
+                if (MarkerCm is { } cm) DrawMarker(cm, baseXf);
                 break;
         }
 
@@ -112,8 +115,11 @@ public partial class CardView : Control
         {
             Art.DrawComboFront(this, size, ComboTaps, ComboNeeded, _time, _time - _lastTap, _pieceShownAt);
             DrawSetTransformMatrix(baseXf);
-            Art.Fill(this, Art.RoundRect(60, -26, size.X - 60, 26, 14), new Color(0.2f, 0.1f, 0.25f), new Color(1f, 0.85f, 0.4f), 3);
-            DrawString(bold, new Vector2(60, 12), TrueName, HorizontalAlignment.Center, size.X - 120, 30, new Color(1f, 0.9f, 0.6f));
+            if (TrueName != "")
+            {
+                Art.Fill(this, Art.RoundRect(60, -26, size.X - 60, 26, 14), new Color(0.2f, 0.1f, 0.25f), new Color(1f, 0.85f, 0.4f), 3);
+                DrawString(bold, new Vector2(60, 12), TrueName, HorizontalAlignment.Center, size.X - 120, 30, new Color(1f, 0.9f, 0.6f));
+            }
         }
         else if (Framed && WindowFrac >= 0) DrawWindowRing();
 
@@ -133,6 +139,19 @@ public partial class CardView : Control
 
     private void DrawEyes(Transform2D baseXf)
     {
+        if (V52.HasL1(Spec.LookId))
+        {
+            V52.DrawL1Face(this, Spec.LookId, baseXf);
+            foreach (var it in Spec.Items)
+            {
+                // The sockets are painted empty: an eye is drawn only where the spec has a pupil.
+                var (c, rx, ry) = V52.Socket(Spec.LookId, it.Slot);
+                if (it.Kind == ItemKind.EyePupil) V52.DrawPupilEye(this, c, rx, ry, baseXf);
+                if (HighlightTargets && it.Kind == ItemKind.EyePupil) V52.RingSocket(this, c, rx, ry, Art.HighlightColor, baseXf);
+                if (HighlightOthers && it.Kind == ItemKind.EyeEmpty) V52.RingSocket(this, c, rx, ry, UiKit.Bad, baseXf);
+            }
+            return;
+        }
         bool portrait = Art.HasCastArt(Spec.LookId) && Art.DrawCastFace(this, Spec.LookId, baseXf, Framed ? 2 : 28);
         if (!portrait) Art.DrawCandidateBody(this, 1, Spec.LookId, baseXf);
         foreach (var it in Spec.Items)
@@ -149,6 +168,27 @@ public partial class CardView : Control
             var c = Art.SlotCenter(1, it.Slot);
             Art.DrawItem(this, it.Kind, c, 1f, 0, false, HighlightTargets && it.Kind == ItemKind.EyePupil, baseXf);
         }
+    }
+
+    /// <summary>L3: the marker line across the whole card (the column beside it shows the band).</summary>
+    private void DrawMarker(double cm, Transform2D xf)
+    {
+        DrawSetTransformMatrix(xf);
+        float y = HeightRules.CardY(cm);
+        DrawLine(new Vector2(-70, y), new Vector2(Art.CardSize.X, y), new Color(0.08f, 0.05f, 0.1f), 9);
+        DrawLine(new Vector2(-70, y), new Vector2(Art.CardSize.X, y), MarkerColor, 5);
+        DrawSetTransformMatrix(Transform2D.Identity);
+    }
+
+    /// <summary>Tutorial: a dashed line from the skull top out to the column (CDD L3 tutorial step 3).</summary>
+    private void DrawSkullLine(Transform2D xf)
+    {
+        DrawSetTransformMatrix(xf);
+        float y = HeightRules.CardY(Spec.HeightCm);
+        var col = new Color(0.83f, 0.93f, 0.2f);
+        for (float x = -70; x < Art.CardSize.X * 0.55f; x += 22) DrawLine(new Vector2(x, y), new Vector2(x + 12, y), col, 4);
+        DrawCircle(new Vector2(Art.CardSize.X * 0.55f, y), 7, col);
+        DrawSetTransformMatrix(Transform2D.Identity);
     }
 
     private void Ring(Transform2D xf, Vector2 c, float r, Color col)

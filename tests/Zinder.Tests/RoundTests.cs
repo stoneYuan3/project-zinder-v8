@@ -61,26 +61,27 @@ public class DirectionTests
     [Fact]
     public void Gdd_direction_mapping()
     {
-        Assert.Equal(SwipeDir.Left, Answer.More.ToDir());
+        // CDD V5.2: left = fewer, up = equal, right = more
+        Assert.Equal(SwipeDir.Left, Answer.Less.ToDir());
         Assert.Equal(SwipeDir.Up, Answer.Equal.ToDir());
-        Assert.Equal(SwipeDir.Right, Answer.Less.ToDir());
+        Assert.Equal(SwipeDir.Right, Answer.More.ToDir());
     }
 
     [Theory]
     [InlineData(1, 2, Answer.Less)]
     [InlineData(1, 3, Answer.Equal)]
     [InlineData(1, 4, Answer.More)]
-    [InlineData(2, 3, Answer.Less)]
-    [InlineData(2, 4, Answer.Equal)]
-    [InlineData(2, 5, Answer.More)]
+    [InlineData(2, 4, Answer.Less)]
+    [InlineData(2, 5, Answer.Equal)]
+    [InlineData(2, 6, Answer.More)]
     public void Count_answers(int level, int count, Answer expected) =>
         Assert.Equal(expected, Levels.Get(level).AnswerForCount(count));
 
     [Theory]
     [InlineData(169, Answer.Less)]
     [InlineData(170, Answer.Equal)]
-    [InlineData(180, Answer.Equal)]
-    [InlineData(181, Answer.More)]
+    [InlineData(179, Answer.Equal)]
+    [InlineData(180, Answer.More)]
     public void Height_answers(int cm, Answer expected) => Assert.Equal(expected, Levels.Get(3).AnswerForHeight(cm));
 }
 
@@ -280,38 +281,76 @@ public class AnswerWindowTests
 public class MeasureTests
 {
     [Fact]
-    public void Marker_rises_at_60_and_clamps_at_top()
+    public void Marker_rises_at_30_from_140_and_clamps_at_210()
     {
         var s = T.Session(3);
         T.Ready(s);
         s.BeginMeasure();
-        s.Tick(0.5);
+        Assert.Equal(140, s.MarkerCm, 3);
+        s.Tick(1.0);
         Assert.Equal(170, s.MarkerCm, 3);
-        s.Tick(0.5);
-        s.Tick(0.5);
+        s.Tick(1.0);
+        Assert.Equal(200, s.MarkerCm, 3);     // past the top band after 2 s
+        s.Tick(1.0 - 1e-6);
         Assert.Equal(210, s.MarkerCm, 3);
     }
 
     [Fact]
-    public void Short_tap_ignored()
+    public void Short_tap_ignored_and_marker_reset()
     {
         var s = T.Session(3);
         T.Ready(s);
         s.BeginMeasure();
         s.Tick(0.05);
         Assert.Equal(SubmitOutcome.Ignored, s.ReleaseMeasure());
+        Assert.Equal(140, s.MarkerCm, 3);
         Assert.NotNull(s.CurrentCard);
         Assert.True(s.BeginMeasure());
     }
 
+    [Theory]
+    [InlineData(149.9, 0)]
+    [InlineData(150, 1)]
+    [InlineData(159.9, 1)]
+    [InlineData(160, 2)]
+    [InlineData(170, 3)]
+    [InlineData(179.9, 3)]
+    [InlineData(180, 4)]
+    [InlineData(190, 5)]
+    [InlineData(199.9, 5)]
+    [InlineData(200, 0)]
+    [InlineData(210, 0)]
+    public void Bands_include_lower_edge_only(double cm, int band) =>
+        Assert.Equal(band, HeightRules.BandOf(Levels.Get(3), cm));
+
     [Fact]
-    public void Band_edges_inclusive()
+    public void Correct_means_same_band_not_the_glowing_band()
     {
         var l = Levels.Get(3);
-        Assert.True(HeightRules.Judge(l, 175, 179).Correct);
-        Assert.True(HeightRules.Judge(l, 175, 171).Correct);
-        Assert.False(HeightRules.Judge(l, 175, 179.1).Correct);
-        Assert.False(HeightRules.Judge(l, 175, 170.9).Correct);
+        Assert.Equal(3, l.TargetBand);
+        Assert.True(HeightRules.Judge(l, 175, 170).Correct);
+        Assert.True(HeightRules.Judge(l, 175, 179.9).Correct);
+        Assert.False(HeightRules.Judge(l, 175, 180).Correct);
+        Assert.True(HeightRules.Judge(l, 155, 151).Correct);        // band 1, not the glowing one
+        Assert.False(HeightRules.Judge(l, 155, 172).Correct);
+        Assert.False(HeightRules.Judge(l, 195, 200).Correct);       // >= 200 is no band
+        Assert.False(HeightRules.Judge(l, 152, 145).Correct);       // < 150 is no band
+        Assert.Equal(SwipeDir.Left, HeightRules.Judge(l, 165, 0).FiledDir);
+        Assert.Equal(SwipeDir.Up, HeightRules.Judge(l, 175, 0).FiledDir);
+        Assert.Equal(SwipeDir.Right, HeightRules.Judge(l, 185, 0).FiledDir);
+    }
+
+    [Fact]
+    public void Holding_to_the_top_is_never_correct()
+    {
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            var s = T.Session(3, seed);
+            T.Ready(s);
+            s.BeginMeasure();
+            s.Tick(2.9);
+            Assert.Equal(SubmitOutcome.Wrong, s.ReleaseMeasure());
+        }
     }
 
     [Fact]
@@ -325,12 +364,13 @@ public class MeasureTests
         var m = s.LastMeasurement!.Value;
         Assert.False(m.Correct);
         Assert.Equal(c.CorrectDir, m.FiledDir);
+        Assert.Equal(c.Band, m.TrueBand);
         Assert.Equal(1, s.Mismeasures);
         Assert.Equal(1, s.ChaosValue);
     }
 
     [Fact]
-    public void Rush_order_speeds_marker()
+    public void Rush_order_speeds_marker_to_39()
     {
         var s = T.Session(3);
         for (int i = 0; i < 3; i++) T.Wrong(s);
@@ -338,23 +378,36 @@ public class MeasureTests
         T.Ready(s);
         s.BeginMeasure();
         s.Tick(0.5);
-        Assert.Equal(140 + 60 * 1.3 * 0.5, s.MarkerCm, 3);
+        Assert.Equal(140 + 39 * 0.5, s.MarkerCm, 3);
     }
 
     [Fact]
-    public void Heights_never_within_1cm_of_edges()
+    public void Heights_keep_2cm_from_band_edges_and_batches_cover_bands()
     {
         GameConfig.ResetDefaults();
         var l = Levels.Get(3);
         var deck = new DeckGenerator(l, 42);
-        for (int i = 0; i < 300; i++)
+        var cards = Enumerable.Range(0, 300).Select(_ => deck.Next()).ToList();
+        foreach (var c in cards)
         {
-            var c = deck.Next();
-            Assert.True(Math.Abs(c.HeightCm - l.RangeMin) >= 1 && Math.Abs(c.HeightCm - l.RangeMax) >= 1, $"{c.HeightCm}");
+            Assert.InRange(c.Band, 1, 5);
+            foreach (var e in l.BandEdgesCm) Assert.True(Math.Abs(c.HeightCm - e) >= 2, $"{c.HeightCm}");
         }
+        foreach (var c in cards.Take(GameConfig.EasyCardCount))
+        {
+            int mid = (l.BandEdgesCm[c.Band - 1] + l.BandEdgesCm[c.Band]) / 2;
+            Assert.InRange(c.HeightCm, mid - 1, mid + 1);
+            Assert.Null(c.Hat);
+        }
+        for (int b = 0; b < 50; b++)
+        {
+            var bands = cards.Skip(b * 6).Take(6).Select(c => c.Band).OrderBy(x => x).ToArray();
+            Assert.Equal(new[] { 1, 2, 3, 3, 4, 5 }, bands);
+        }
+        Assert.Contains(cards, c => c.Hat != null);
+        Assert.All(cards, c => Assert.True(c.DistractorCount <= 1));
     }
 }
-
 public class ArchiveTests
 {
     [Fact]
@@ -435,7 +488,8 @@ public class ArchiveTests
             T.ArchiveNow(s);
         }
         Assert.Equal(RoundPhase.Won, s.Phase);
-        Assert.Equal(quota, s.ArchivedIds.Distinct().Count());
+        Assert.Equal(quota, s.ArchivedCount);
+        Assert.All(s.ArchivedCards, c => Assert.Equal(Answer.Equal, c.Answer));
     }
 
     [Fact]
@@ -455,15 +509,31 @@ public class ArchiveTests
     }
 
     [Fact]
-    public void Pools_are_large_enough()
+    public void Archive_candidates_always_meet_the_request()
     {
         foreach (var l in Levels.All)
         {
-            Assert.True(l.TruePool.Length >= l.ArchiveGoal + 2, $"L{l.Number}");
-            Assert.Equal(l.TruePool.Length, l.TruePool.Select(t => t.Id).Distinct().Count());
-            foreach (var t in l.TruePool) Assert.Equal(Answer.Equal, TrueCandidatePool.CardFor(l, t).Answer);
+            var gen = new ArchiveCandidates(l, 7);
+            for (int i = 0; i < 200; i++)
+            {
+                var c = gen.Next();
+                Assert.Equal(Answer.Equal, c.Answer);
+                if (l.Number == 1) Assert.Equal(3, c.TargetCount);
+                if (l.Number == 2) Assert.Equal(5, c.TargetCount);
+                if (l.Number == 3) Assert.InRange(c.HeightCm, 172, 178);
+            }
         }
-        Assert.Equal(new[] { 5, 5, 6 }, Levels.All.Select(l => l.TruePool.Length));
+    }
+
+    [Fact]
+    public void Archive_candidates_vary_within_a_run()
+    {
+        foreach (var l in new[] { Levels.Get(1), Levels.Get(3) })
+        {
+            var gen = new ArchiveCandidates(l, 3);
+            var sigs = Enumerable.Range(0, l.ArchiveGoal).Select(_ => gen.Next().Signature).ToList();
+            Assert.Equal(sigs.Count, sigs.Distinct().Count());
+        }
     }
 
     [Fact]
@@ -516,21 +586,24 @@ public class ChaosTests
     }
 
     [Fact]
-    public void Maggie_blocks_chaos_gain_but_not_penalties()
+    public void Maggie_plate_cancels_whole_chaos_only_at_threshold()
     {
-        var s = T.Session(1, staff: new StaffLevels(0, 2));
+        var s = T.Session(1, staff: new StaffLevels(0, 1));
         T.Corrects(s, 2);
         T.Wrong(s);
         T.Wrong(s);
+        Assert.Equal(2, s.ChaosValue);            // errors below the threshold use no plate
+        Assert.Equal(1, s.MaggieChargesLeft);
+        T.Wrong(s);                               // would trigger: the plate cancels it
+        Assert.Equal(ChaosState.Normal, s.Chaos);
         Assert.Equal(0, s.ChaosValue);
         Assert.Equal(0, s.MaggieChargesLeft);
-        Assert.Equal(2, s.MaggieSaves);
-        Assert.Equal(2, s.RunFlesh);
+        Assert.Equal(1, s.MaggieSaves);
+        Assert.Equal(1, s.RunFlesh);              // penalties still apply: 4 - 3
         Assert.Equal(0, s.Streak);
-        T.Wrong(s);
-        Assert.Equal(1, s.ChaosValue);
+        for (int i = 0; i < 3; i++) T.Wrong(s);   // no plates left: Chaos starts
+        Assert.Equal(ChaosState.Active, s.Chaos);
     }
-
     [Fact]
     public void Maggie_not_used_during_active()
     {

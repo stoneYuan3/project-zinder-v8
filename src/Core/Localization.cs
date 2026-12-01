@@ -39,8 +39,12 @@ public sealed class StoryLine
     public string Speaker { get; set; } = "";
     public string En { get; set; } = "";
     public string Zh { get; set; } = "";
-    /// <summary>Optional stage cue handled by the scene (e.g. "knock", "tissue", "sign").</summary>
+    /// <summary>Optional stage cue handled by the scene (e.g. "doorbell", "stamp", "caption:&lt;key&gt;").</summary>
     public string? Cue { get; set; }
+    /// <summary>Portrait variant (CDD: one variant per character): guilty / cry / smile / excited / plates.</summary>
+    public string? Mood { get; set; }
+    /// <summary>Prop shown in the display frame with this line (e.g. "s1", "ring", "folder_open:1").</summary>
+    public string? Prop { get; set; }
     public string Text(string lang) => lang == "zh" ? Zh : En;
     public bool IsAction => Speaker == "action";
 }

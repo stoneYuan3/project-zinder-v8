@@ -5,9 +5,10 @@ namespace Zinder.Game;
 
 /// <summary>
 /// Developer verification runs, only with the command-line flags (never reachable from the UI):
-///   -- --shots     scripted checks with real InputEvents: title, Choose level (L1 / L2 / L3: keys, mouse ignored,
-///                  streak, timeout, Chaos, archiving, measuring, mismeasure, time-up, pause), then the story start
-///                  (intro, L1 tutorial, L1, story interaction, results, Edgar joins, staff room, reception).
+///   -- --shots     scripted checks with real InputEvents: title (CLOSED / OPEN), Choose level (L1 / L2 / L3: keys,
+///                  mouse ignored, streak, timeout, Chaos, archiving, tombstone measuring, time-up, pause, results
+///                  board), then the story start (intro + props, door gap, L1 tutorial, L1, WIN scenes, results,
+///                  Edgar joins, staff room portraits / swipe, front desk).
 ///                  Screenshots + report.txt go to user://shots.
 ///   -- --autoplay  a bot plays New Game to the ending (tutorials, three requests, interactions, recruitment,
 ///                  upgrades, ending) with real input, then checks the save and the logs.
@@ -238,12 +239,24 @@ public partial class DevHarness : Node
 
     // ------------------------------------------------------------------ --shots
 
+    /// <summary>The objective card shows before every countdown (CDD III.C4); Enter starts.</summary>
+    private async Task PassObjective()
+    {
+        await Until(() => Modals.AnyOpen, 5);
+        await Sec(0.2);
+        await Tap(Key.Enter);
+    }
+
     private async Task Shots()
     {
-        // ---- title + level picker
+        // ---- title (CLOSED) + level picker
         await Until(() => _m.OnTitle, 5);
-        await Snap("01_title");
-        Check("title: Continue disabled without a save", _m.ContinueButton.Disabled);
+        await Snap("01_title_closed");
+        Check("title: LOAD GAME disabled without a save", _m.ContinueButton.Disabled);
+        Check("title: sign starts CLOSED", !_m.SignOpen);
+        Mouse(_m.NewGameButton.GetGlobalRect().GetCenter(), null);
+        await Frames(3);
+        await Snap("01b_title_hover");
         await ClickButton(_m.ChooseLevelButton);
         await Until(() => _m.LevelSelectOpen, 3);
         await Snap("02_level_select");
@@ -254,13 +267,17 @@ public partial class DevHarness : Node
         await ClickButton(_m.ChooseLevelButton);
         await Until(() => _m.LevelSelectOpen, 3);
         await ClickButton(_m.LevelButtons[0]);
-        Check("L1: straight to the countdown (no story / tutorial)", await Until(() => _m.InCountdown, 3) && !_m.Dialogue.Visible);
+        Check("L1: objective before the countdown (no story / tutorial)", await Until(() => Modals.AnyOpen, 10) && !_m.Dialogue.Visible);
+        await Snap("09_objective");
+        await PassObjective();
+        Check("L1: countdown", await Until(() => _m.InCountdown, 3));
         Check("L1: round starts", await WaitRound());
         await Snap("10_l1_play");
-        Check("L1: arrow labels follow the GDD (left = more)", V.DevIndicatorText(SwipeDir.Left) == ">3" && V.DevIndicatorText(SwipeDir.Up) == "=3" && V.DevIndicatorText(SwipeDir.Right) == "<3",
+        Check("L1: arrow labels follow CDD V5.2 (left = fewer, right = more)", V.DevIndicatorText(SwipeDir.Left) == "<3" && V.DevIndicatorText(SwipeDir.Up) == "=3" && V.DevIndicatorText(SwipeDir.Right) == ">3",
             $"{V.DevIndicatorText(SwipeDir.Left)} {V.DevIndicatorText(SwipeDir.Up)} {V.DevIndicatorText(SwipeDir.Right)}");
         Check("L1: rule line next to the card", V.DevRuleText.Contains("3"), V.DevRuleText);
         Check("L1: timer 120 s, quota 3", S!.Level.MainSeconds == 120 && S.Level.ArchiveGoal == 3);
+        Check("L1: cards use 5 painted sockets", S.CurrentCard!.Items.Count == 5);
 
         // mouse does nothing during sorting
         await WaitReady();
@@ -296,7 +313,8 @@ public partial class DevHarness : Node
         for (int i = 0; i < S.StreakTarget - 1; i++) await Correct();
         await Snap("13_l1_one_more");
         await Correct();
-        Check("L1: streak target reached -> Killer Love Tapping Time", S.Phase == RoundPhase.Archive);
+        Check("L1: streak target reached -> Undead Soulmate Time", S.Phase == RoundPhase.Archive);
+        Check("L1: the archive candidate is built to the request (3 eyes)", S.ArchiveCard is { TargetCount: 3 });
         await Until(() => S.ArchiveStage == ArchiveStage.Active, 3);
         await Tap(Key.Space);
         await Tap(Key.Space);
@@ -313,41 +331,44 @@ public partial class DevHarness : Node
         await Tap(Key.Enter);
         Check("pause: Enter resumes", await Until(() => !V.DevPaused, 3));
         await PlayToWin();
-        Check("L1: quota 3 clears the level", _m.LastResult == null || true);
-        Check("L1: results screen", await Until(() => _m.ResultsOpen, 8));
-        await Snap("16_l1_results");
+        Check("L1: results board", await Until(() => _m.ResultsOpen, 8));
+        await Snap("16_l1_results_new");
         Check("L1: result is a win, paid with first clear", _m.LastResult is { Won: true } && _m.LastReport is { FirstClear: true, FirstClearFlesh: 30, ClearFlesh: 20 });
+        Check("results: NEW! shown when something unlocked", _m.ResultsShowNew);
         Check("quick play still recruits Edgar on first clear", G.Save.EdgarLevel == 1);
         Check("results.csv row written", CsvRows() == 1);
         Check("events.jsonl written", EventLines() > 20, $"{EventLines()} lines");
 
         // ---- Level 2 via Next level (Edgar Lv1 is now active)
         await ClickButton(_m.ResultButtons[AfterResult.Next]);
+        await PassObjective();
         Check("L2: round starts", await WaitRound());
         Check("L2: Edgar lowers the target to 9", S!.StreakTarget == 9, $"{S.StreakTarget}");
-        Check("L2: arrow labels (>4 =4 <4)", V.DevIndicatorText(SwipeDir.Left) == ">4" && V.DevIndicatorText(SwipeDir.Right) == "<4");
+        Check("L2: target is exactly 5 ribs (<5 =5 >5)", S.Level.TargetCount == 5 && V.DevIndicatorText(SwipeDir.Left) == "<5" && V.DevIndicatorText(SwipeDir.Right) == ">5");
+        Check("L2: X-ray cards show 4 / 5 / 6 ribs", S.CurrentCard!.TargetCount is >= 4 and <= 6);
         await Snap("20_l2_play");
-        for (int i = 0; i < 12 && S.CurrentCard?.DistractorCount == 0; i++) await Correct();
+        await Correct();
         await WaitReady();
-        await Snap("21_l2_distractors");
+        await Snap("21_l2_xray");
         for (int i = 0; i < 3; i++) await Wrong();
-        await Frames(5);
-        await Snap("22_l2_chaos_notes");
-        Check("L2: Encore notes for 4 s", S.Chaos == ChaosState.Active && S.Level.ChaosSeconds == 4 && V.DevChaosVisible);
+        await Frames(12);
+        await Snap("22_l2_chaos_blood");
+        Check("L2: Encore blood for 4 s", S.Chaos == ChaosState.Active && S.Level.ChaosSeconds == 4 && V.DevChaosVisible);
         await PauseAndQuit();
         Check("L2: quit from pause returns to the title (run Flesh lost)", await Until(() => _m.OnTitle, 5));
         Check("quit logged with no payout", CsvRows() == 2);
 
-        // ---- Level 3 (quick play)
+        // ---- Level 3 (quick play): tombstones and bands
         await ClickButton(_m.ChooseLevelButton);
         await Until(() => _m.LevelSelectOpen, 3);
         await ClickButton(_m.LevelButtons[2]);
+        await PassObjective();
         Check("L3: round starts", await WaitRound());
-        Check("L3: arrows show the auto-filing sides (>180 170-180 <170)", V.DevIndicatorText(SwipeDir.Left) == ">180" && V.DevIndicatorText(SwipeDir.Right) == "<170", V.DevIndicatorText(SwipeDir.Up));
         await Snap("30_l3_play");
+        Check("L3: 30 cm/s marker, bands 150..200 by 10", S!.Level.MarkerSpeedCmPerSec == 30 && S.Level.BandEdgesCm.SequenceEqual(new[] { 150, 160, 170, 180, 190, 200 }));
         await Tap(Key.Left);
         await Tap(Key.Up);
-        Check("L3: arrow keys do nothing", S!.Correct + S.Wrong == 0);
+        Check("L3: arrow keys do nothing", S.Correct + S.Wrong == 0);
         await WaitReady();
         KeyEv(Key.Space);
         await Sec(0.05);
@@ -355,19 +376,24 @@ public partial class DevHarness : Node
         await Frames(2);
         Check("L3: a tap shorter than 0.1 s is ignored", S.Correct + S.Wrong == 0 && S.CurrentCard != null);
         await Correct();
-        Check("L3: release at the skull = correct, auto-filed", S.Correct == 1 && S.LastMeasurement is { Correct: true });
+        Check("L3: release in their band = correct, auto-filed", S.Correct == 1 && S.LastMeasurement is { Correct: true });
         await WaitReady();
         KeyEv(Key.Space);
-        await Sec(0.6);
+        await Sec(0.9);
         await Snap("31_l3_measuring");
         KeyEv(Key.Space, pressed: false);
         await Frames(2);
         if (S.LastMeasurement is { Correct: false }) await Snap("32_l3_mismeasured");
-        await Wrong();
+        await WaitReady();
+        KeyEv(Key.Space);
+        await Until(() => S.MarkerCm >= 209.9, 4);
+        KeyEv(Key.Space, pressed: false);
+        await Frames(2);
+        Check("L3: holding to the top is never correct", S.LastMeasurement is { Correct: false, MeasuredBand: 0 });
         await Wrong();
         await Wrong();
         Check("L3: mismeasures are errors (Chaos)", S.Mismeasures >= 3 && S.ChaosTriggers >= 1, $"mis {S.Mismeasures} chaos {S.Chaos}");
-        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order marker speed +30%", Math.Abs(S.MarkerSpeed - S.Level.MarkerSpeedCmPerSec * S.Level.ChaosMarkerMultiplier) < 1e-6, $"{S.MarkerSpeed}");
+        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order marker speed 39 cm/s", Math.Abs(S.MarkerSpeed - 39) < 1e-6, $"{S.MarkerSpeed}");
         await Snap("33_l3_rush_order");
         // natural failure: let the clock run out fast
         Engine.TimeScale = 25;
@@ -375,55 +401,102 @@ public partial class DevHarness : Node
         Engine.TimeScale = 1;
         await Snap("34_l3_timeup_results");
         Check("L3: time-up keeps run Flesh, no clear bonus", _m.LastResult is { Reason: EndReason.TimeUp } && _m.LastReport is { Granted: true, ClearFlesh: 0 });
+        Check("results: no NEW! without an unlock", !_m.ResultsShowNew);
         await ClickButton(_m.ResultButtons[AfterResult.Title]);
         await Until(() => _m.OnTitle, 5);
 
-        // ---- story start: New Game -> intro -> L1 story -> tutorial -> L1 -> win -> interaction -> results -> Edgar
-        Check("title: quick play alone does not create a story save (Continue stays off)", _m.ContinueButton.Disabled);
+        // ---- story start: NEW GAME -> sign OPEN -> intro -> door gap -> L1 story -> tutorial -> L1 -> win scenes
+        Check("title: quick play alone does not create a story save (LOAD GAME stays off)", _m.ContinueButton.Disabled);
         await ClickButton(_m.NewGameButton);
+        Check("NEW GAME flips the sign to OPEN", await Until(() => _m.SignOpen, 2));
+        await Snap("39_title_open");
         Check("intro dialogue", await Until(() => _m.Dialogue.Active, 5));
         await Snap("40_intro");
         Check("intro starts with INTRO00", _m.Dialogue.Current?.Id == "INTRO00", _m.Dialogue.Current?.Id ?? "");
-        int lines = 0;
-        while (_m.Dialogue.Visible && lines < 40)
-        {
-            if (_m.Dialogue.Current?.Id == "L1OPEN03") await Snap("41_l1_story");
-            await Sec(0.2);
-            await Tap(Key.Enter);
-            lines++;
-            await Frames(2);
-        }
-        Check("L1 tutorial starts after the story", await Until(() => V.DevInTutorial, 5));
+        await DialogueUntil(id => id == "INTRO11");
+        await Snap("40b_prop_ring");
+        Check("prop display shows the ring with INTRO11", _m.Dialogue.CurrentProp == "ring", _m.Dialogue.CurrentProp ?? "");
+        await BotUntil(() => _m.Interaction.Running, 20);
+        Check("L1 opens with the door-gap interaction", _m.Interaction.Kind == "door");
+        await Snap("41_interaction_door");
+        await BotUntil(() => _m.Dialogue.Current?.Id == "L1OPEN08A", 30);
+        await Snap("41b_folder_open");
+        Check("L1 tutorial starts after the story", await BotUntilTrue(() => V.DevInTutorial, 40));
         Check("tutorial intro board shows", await Until(() => V.DevTutIntro, 2));
-        await Sec(0.9);   // mid-hold (slide-in takes 0.45 s)
-        await Snap("41b_tutorial_intro");
+        await Sec(0.9);
+        await Snap("42_tutorial_intro");
         Check("tutorial intro board leaves", await Until(() => !V.DevTutIntro, 3));
-        await Sec(0.5);
-        await Snap("42_tutorial_l1");
-        await BotUntil(() => V.DevTutArchiving, 60);
+        await Sec(0.4);
+        await Snap("42b_tutorial_spotlight_goal");
+        await BotUntil(() => V.DevTutArchiving, 90);
         await Snap("43_tutorial_archive");
-        await BotUntil(() => !V.DevInTutorial, 90);
+        await BotUntil(() => !V.DevInTutorial, 120);
         Check("tutorial done flag saved", G.Save.TutorialDone[0]);
-        await Until(() => Modals.AnyOpen, 5);
-        await Snap("44_objective");
-        await Tap(Key.Enter);
+        await PassObjective();
         Check("L1 story round starts", await WaitRound());
         await PlayToWin();
         Check("win dialogue", await Until(() => _m.Dialogue.Active, 8));
         await Snap("45_win_dialogue");
-        await BotUntil(() => _m.Interaction.Running, 10);
-        await Snap("46_interaction_tissue");
-        await BotUntil(() => _m.ResultsOpen, 15);
+        await BotUntil(() => _m.Interaction.Running, 15);
+        Check("handkerchief interaction between the WIN lines", _m.Interaction.Kind == "handkerchief");
+        await Snap("46_interaction_handkerchief");
+        await BotUntil(() => _m.Dialogue.Current?.Id == "L1WIN06A", 20);
+        await Snap("46b_partner_s1");
+        Check("S1 shown in the prop frame", _m.Dialogue.CurrentProp == "s1");
+        await BotUntil(() => _m.Dialogue.Current?.Id == "L1STAMP", 20);
+        await Snap("46c_folder_stamped");
+        await BotUntil(() => _m.ResultsOpen, 20);
         await Snap("47_story_results");
+        await BotUntil(() => _m.Dialogue.Current?.Id == "JOIN102", 20);
+        await Snap("48a_edgar_joins");
         await BotUntil(() => _m.Staff.Open, 30);
-        await Snap("48_staff_room");
+        await Snap("48_staff_room_edgar");
         Check("Edgar recruited and staff room unlocked", G.Save.EdgarLevel == 1 && G.Save.StaffRoomUnlocked && G.Save.EdgarIntroSeen);
-        await BotUntil(() => _m.HubOpen, 15);
-        await Snap("49_reception");
-        Check("reception after the staff room", _m.HubOpen);
+        // locked Maggie: greyscale portrait, toast, no switch
+        await Click(new Vector2(1890 - 5 * 140 - 4 * 14 + 154 + 70, 130));
+        await Frames(3);
+        Check("staff room: a locked portrait only shows a hint", _m.Staff.DevToast != "" && _m.Staff.DevCurrent == StaffId.Edgar, _m.Staff.DevToast);
+        await Snap("48b_staff_locked_toast");
+        await Click(new Vector2(1890 - 140 / 2f, 130));
+        await Frames(3);
+        Check("staff room: a ? frame says coming soon", _m.Staff.DevToast == G.T("staff.coming_soon"));
+        if (_m.Staff.DevBack != null) await ClickButton(_m.Staff.DevBack);
+        Check("front desk after the staff room", await Until(() => _m.HubOpen, 10));
+        await Sec(0.3);
+        Mouse(_m.HubFolderRect.GetCenter(), null);
+        await Frames(4);
+        await Snap("49_front_desk_folders_hover");
         Check("save file written", System.IO.File.Exists(G.SavePath));
+        // grant Maggie and Flesh to show the swipe between two staff members
+        G.Save.MaggieLevel = 1;
+        G.Save.Flesh = 400;
+        await ClickButton(FindButton(G.T("hub.staff"))!);
+        await Until(() => _m.Staff.Open, 5);
+        await Drag(new Vector2(700, 600), new Vector2(300, 600));
+        await Until(() => !_m.Staff.DevSliding && _m.Staff.DevCurrent == StaffId.Maggie, 3);
+        Check("staff room: drag-swipe switches to Maggie", _m.Staff.DevCurrent == StaffId.Maggie);
+        await Snap("50_staff_room_maggie");
+        await Tap(Key.Left);
+        await Until(() => !_m.Staff.DevSliding && _m.Staff.DevCurrent == StaffId.Edgar, 3);
+        Check("staff room: arrow switches back to Edgar (no loop past the ends)", _m.Staff.DevCurrent == StaffId.Edgar);
     }
 
+    /// <summary>Advances dialogue with Enter until the current line matches.</summary>
+    private async Task DialogueUntil(Func<string, bool> id, double timeout = 20)
+    {
+        double end = Now + timeout;
+        while (Now < end && !(id(_m.Dialogue.Current?.Id ?? "")))
+        {
+            if (_m.Dialogue.Visible) { await Sec(0.18); await Tap(Key.Enter); }
+            else await Frames(1);
+        }
+    }
+
+    private async Task<bool> BotUntilTrue(Func<bool> done, double timeoutReal)
+    {
+        await BotUntil(done, timeoutReal);
+        return done();
+    }
     // ------------------------------------------------------------------ generic bot
 
     private bool _spaceDown;
@@ -451,14 +524,19 @@ public partial class DevHarness : Node
             await Tap(Key.Enter);
             return;
         }
+        if (_m.ResultsOpen)
+        {
+            await Sec(0.3);
+            await Tap(Key.Enter);
+            return;
+        }
         if (_m.Interaction.Running)
         {
             var it = _m.Interaction;
             await Sec(0.3);
-            if (it.DevTarget.Size.X > 0 && it.DevGrabPoint != it.DevTarget.GetCenter())
-                await Drag(it.DevGrabPoint, it.DevTarget.GetCenter());
-            await Click(it.DevGrabPoint);
-            await Sec(0.5);
+            if (it.IsDrag) await Drag(it.DevGrabPoint, it.DevTarget.GetCenter());
+            else await Click(it.DevGrabPoint);
+            await Sec(0.3);
             return;
         }
         if (_m.Staff.Open)
@@ -487,6 +565,7 @@ public partial class DevHarness : Node
     private async Task TutorialStep()
     {
         var card = V.CurrentCardView;
+        if (V.DevNewRules) { await Sec(0.3); await Tap(Key.Space); return; }
         if (V.DevTutArchiving) { await Tap(Key.Space); return; }
         if (V.Level.Measures && card != null && (V.DevTutMeasureWaiting || V.DevTutMeasuring))
         {
@@ -524,11 +603,16 @@ public partial class DevHarness : Node
             }
             string? shot = _m.Dialogue.Current?.Id switch
             {
-                "L2OPEN01" => "a1_l2_story", "JOIN203" => "a2_maggie_joins", "L3OPEN01" => "a3_l3_story",
-                "END06" => "a6_ending", _ => null,
+                "L2OPEN04" => "a1_l2_story", "L2OPEN12A" => "a1b_l2_folder", "JOIN203" => "a2_maggie_joins", "L3OPEN01" => "a3_l3_story",
+                "L3OPEN12" => "a3b_l3_sketch", "L2WIN01A" => "a3c_partner_s2", "L3WIN04A" => "a3d_partner_s3",
+                "END00" => "a6_caption", "END02" => "a6b_photo", "END06" => "a6c_staff", "END07A" => "a6d_sign", "END10" => "a6e_ring",
+                "END15" => "a7_epilogue_postcard", _ => null,
             };
-            if (_m.Interaction.Running) shot = "a4_interaction_" + V.Level.Number;
+            if (_m.Interaction.Running) shot = "a4_interaction_" + _m.Interaction.Kind;
             if (V.DevInTutorial && V.Level.Number > 1) shot = $"a5_tutorial_l{V.Level.Number}";
+            if (V.DevNewRules) shot = "a5b_l3_new_rules";
+            if (V.DevInTutorial && V.Level.Measures && V.DevTutMeasuring) shot = "a5c_l3_tutorial_measure";
+            if (V.DevInRound && V.Level.Number == 3 && S is { Measuring: true }) shot = "a5d_l3_round_measure";
             if (shot != null && _shots.Add(shot)) await Snap(shot);
             await BotStep();
         }
@@ -536,6 +620,7 @@ public partial class DevHarness : Node
         var s = G.Save;
         Check("autoplay: all three requests cleared", s.FirstCleared.All(x => x), string.Join(",", s.FirstCleared));
         Check("autoplay: ending seen and sign replaced", s.EndingDone && _m.PermanentSign);
+        Check("autoplay: epilogue postcard reached", _shots.Contains("a7_epilogue_postcard"));
         Check("autoplay: Edgar and Maggie recruited", s.EdgarLevel >= 1 && s.MaggieLevel >= 1, $"E{s.EdgarLevel} M{s.MaggieLevel}");
         Check("autoplay: all tutorials done once", s.TutorialDone.All(x => x));
         Check("autoplay: Flesh banked / spent", s.Flesh >= 0, $"flesh {s.Flesh} edgar {s.EdgarLevel} maggie {s.MaggieLevel}");

@@ -51,7 +51,7 @@ public sealed class RoundSession
     public int Seed { get; }
 
     private readonly DeckGenerator _deck;
-    private readonly TrueCandidatePool _pool;
+    private readonly ArchiveCandidates _candidates;
 
     public RoundPhase Phase { get; private set; } = RoundPhase.Normal;
     public EndReason EndReason { get; private set; } = EndReason.None;
@@ -103,15 +103,16 @@ public sealed class RoundSession
 
     // ---- Archive ----
     public ArchiveStage ArchiveStage { get; private set; } = ArchiveStage.None;
-    public TrueCandidateDef? ArchiveCandidate { get; private set; }
     public CardSpec? ArchiveCard { get; private set; }
     public int ArchiveTaps { get; private set; }
     public double ArchiveTimeLeft { get; private set; }
     public double ArchiveDuration => AssistMode ? GameConfig.ArchiveSecondsAssist : GameConfig.ArchiveSecondsStandard;
     public int ArchiveAttempts { get; private set; }
     public int ArchiveTimeouts { get; private set; }
-    private readonly List<string> _archived = new();
-    public IReadOnlyList<string> ArchivedIds => _archived;
+    private readonly List<CardSpec> _archived = new();
+    /// <summary>The randomly built candidates archived this run (the archive folder photos show these).</summary>
+    public IReadOnlyList<CardSpec> ArchivedCards => _archived;
+    public IReadOnlyList<string> ArchivedIds => _archived.Select(c => c.Signature).ToList();
     public int ArchivedCount => _archived.Count;
 
     public event Action<RoundEvent>? OnEvent;
@@ -124,7 +125,7 @@ public sealed class RoundSession
         Staff = staff;
         AssistMode = assistMode;
         _deck = new DeckGenerator(level, seed);
-        _pool = new TrueCandidatePool(level, seed);
+        _candidates = new ArchiveCandidates(level, seed);
         MainTimeLeft = level.MainSeconds;
         StreakTarget = Math.Max(GameConfig.StreakMin, level.StreakTarget - GameConfig.EdgarBonus(staff.Edgar));
         MaggieChargesMax = MaggieChargesLeft = GameConfig.MaggieChargesFor(staff.Maggie);
@@ -254,7 +255,7 @@ public sealed class RoundSession
         if (!CardReady || !Level.Measures || Measuring) return false;
         Measuring = true;
         HoldSeconds = 0;
-        MarkerCm = Level.ScaleMinCm;
+        MarkerCm = Level.MarkerStartCm;
         return true;
     }
 
@@ -263,7 +264,7 @@ public sealed class RoundSession
     {
         Measuring = false;
         HoldSeconds = 0;
-        MarkerCm = Level.ScaleMinCm;
+        MarkerCm = Level.MarkerStartCm;
     }
 
     /// <summary>
@@ -276,7 +277,7 @@ public sealed class RoundSession
         if (HoldSeconds < GameConfig.MeasureMinHoldSeconds - 1e-9)
         {
             Measuring = false;
-            MarkerCm = Level.ScaleMinCm;
+            MarkerCm = Level.MarkerStartCm;
             return SubmitOutcome.Ignored;
         }
 
@@ -284,7 +285,8 @@ public sealed class RoundSession
         var m = HeightRules.Judge(Level, card.HeightCm, MarkerCm);
         LastMeasurement = m;
         ResolveCurrent();
-        Log("measure_release", ("card", card.Serial), ("measured", Math.Round(m.MeasuredCm, 2)), ("band_min", m.BandMin), ("band_max", m.BandMax));
+        Log("measure_release", ("card", card.Serial), ("measured", Math.Round(m.MeasuredCm, 2)),
+            ("measured_band", m.MeasuredBand), ("true_band", m.TrueBand), ("true_cm", m.TrueCm));
         Log("system_judgment", ("direction", m.FiledDir.ToString()));
         if (m.Correct)
         {
@@ -304,18 +306,20 @@ public sealed class RoundSession
     private void ApplyErrorToChaos()
     {
         if (Chaos != ChaosState.Normal) return;               // ACTIVE / RECOVERY: no new Chaos, no insurance used
-        if (MaggieChargesLeft > 0)
-        {
-            MaggieChargesLeft--;
-            Log("chaos_change", ("blocked_by", "maggie"), ("charges_left", MaggieChargesLeft));
-            Emit(RoundEvent.MaggieSaved);
-            return;
-        }
         ChaosValue++;
         Log("chaos_change", ("value", ChaosValue));
         Emit(RoundEvent.ChaosGained);
         if (ChaosValue >= Level.ChaosThreshold)
         {
+            // CDD V5.2 II.I: a plate is used only when Chaos would trigger; it cancels this Chaos and resets the value.
+            if (MaggieChargesLeft > 0)
+            {
+                MaggieChargesLeft--;
+                ChaosValue = 0;
+                Log("insurance_used", ("charges_left", MaggieChargesLeft));
+                Emit(RoundEvent.MaggieSaved);
+                return;
+            }
             ChaosValue = Level.ChaosThreshold;
             Chaos = ChaosState.Active;
             ChaosTimeLeft = Level.ChaosSeconds;
@@ -363,12 +367,12 @@ public sealed class RoundSession
     {
         Phase = RoundPhase.Archive;
         ArchiveStage = ArchiveStage.Entering;
-        ArchiveCandidate = _pool.Pick(_archived);
-        ArchiveCard = TrueCandidatePool.CardFor(Level, ArchiveCandidate);
+        ArchiveCard = _candidates.Next();
         ArchiveTaps = 0;
         ArchiveTimeLeft = ArchiveDuration;
         ArchiveAttempts++;
-        Log("archive_enter", ("candidate", ArchiveCandidate.Id));
+        Log("archive_enter", ("look", ArchiveCard.LookId), ("value", ArchiveCard.Measures ? ArchiveCard.HeightCm : ArchiveCard.TargetCount),
+            ("signature", ArchiveCard.Signature));
         Emit(RoundEvent.ArchiveStarted);
     }
 
@@ -396,7 +400,7 @@ public sealed class RoundSession
     {
         FleshFromArchives += GameConfig.FleshPerArchive;
         AddFlesh(GameConfig.FleshPerArchive, "archive");
-        _archived.Add(ArchiveCandidate!.Id);
+        _archived.Add(ArchiveCard!);
         Streak = 0;
         ArchiveStage = ArchiveStage.None;
         Log("archive_result", ("result", "success"), ("archived", _archived.Count));
@@ -423,7 +427,6 @@ public sealed class RoundSession
     private void ReturnToNormal()
     {
         Phase = RoundPhase.Normal;
-        ArchiveCandidate = null;
         ArchiveCard = null;
         if (MainTimeLeft <= 0) Lose();
     }
@@ -475,7 +478,7 @@ public sealed class RoundSession
         if (Measuring)
         {
             HoldSeconds += dt;
-            MarkerCm = Math.Min(Level.ScaleMaxCm, MarkerCm + MarkerSpeed * dt);
+            MarkerCm = Math.Min(Level.MarkerEndCm, MarkerCm + MarkerSpeed * dt);
         }
         MainTimeLeft -= dt;
         TickChaos(dt);
@@ -528,7 +531,7 @@ public sealed class RoundSession
         ChaosTriggers = ChaosTriggers,
         MaggieSaves = MaggieSaves,
         AssistMode = AssistMode,
-        ArchivedIds = _archived.ToList(),
+        ArchivedIds = _archived.Select(c => c.Signature).ToList(),
     };
 }
 

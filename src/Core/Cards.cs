@@ -1,22 +1,22 @@
 namespace Zinder.Core;
 
 /// <summary>One placed object on a card. Slot meaning depends on the kind:
-/// EyePupil / EyeEmpty: socket 0-3. Rib: rib row 0-5 inside the chest window. Scar: torso spot 0-3.
-/// RibNecklace / SuspenderStrap: slot 0 (one per card).</summary>
+/// EyePupil / EyeEmpty: painted socket 0-4. Rib: index only (the X-ray image is picked by the rib count).
+/// Hat: 0 = tall hat, 1 = tall hair.</summary>
 public sealed record ItemPlacement(ItemKind Kind, int Slot, float RotationDeg, bool Flip);
 
 /// <summary>
-/// One candidate card. The judged answer is derived from the same data the view draws (GDD II.D:
+/// One candidate card. The judged answer is derived from the same data the view draws (CDD II.D:
 /// "a card can never show 3 when the data says 4"):
 /// - count_classify: the item list (only <see cref="LevelDef.Target"/> items count).
-/// - range_measure: the zombie's true height to the top of the skull.
+/// - range_measure: the candidate's true height to the top of the skull.
 /// </summary>
 public sealed class CardSpec
 {
     public required int Serial { get; init; }
     public required LevelDef Level { get; init; }
     public required int LookId { get; init; }
-    /// <summary>Counting levels: the placed items.</summary>
+    /// <summary>Counting levels: the placed items. Height levels: at most one Hat.</summary>
     public IReadOnlyList<ItemPlacement> Items { get; init; } = Array.Empty<ItemPlacement>();
     /// <summary>Height levels: true height in cm (to the top of the skull).</summary>
     public int HeightCm { get; init; }
@@ -26,92 +26,67 @@ public sealed class CardSpec
     public ItemKind Target => Level.Target;
     public bool Measures => Level.Measures;
     public int TargetCount => Items.Count(i => i.Kind == Level.Target);
-    public int DistractorCount => Items.Count(i => i.Kind != Level.Target && i.Kind != ItemKind.EyeEmpty);
+    public int DistractorCount => Items.Count(i => i.Kind == ItemKind.Hat);
+    public ItemPlacement? Hat => Items.FirstOrDefault(i => i.Kind == ItemKind.Hat);
     public Answer Answer => Measures ? Level.AnswerForHeight(HeightCm) : Level.AnswerForCount(TargetCount);
     public SwipeDir CorrectDir => Answer.ToDir();
+    /// <summary>Height levels: the 1-based band of the true height.</summary>
+    public int Band => Measures ? HeightRules.BandOf(Level, HeightCm) : 0;
 
     /// <summary>Full visual identity used for "avoid recent identical card".</summary>
     public string Signature => Measures
-        ? $"{LookId}:{HeightCm}"
+        ? $"{LookId}:{HeightCm}:{(Hat == null ? -1 : Hat.Slot)}"
         : LookId + ":" + string.Join(",", Items.OrderBy(i => i.Kind).ThenBy(i => i.Slot).Select(i => $"{(int)i.Kind}@{i.Slot}"));
 
     /// <summary>A counting card with the given items (tutorials / tests).</summary>
     public static CardSpec Custom(LevelDef level, int lookId, IEnumerable<ItemPlacement> items) =>
         new() { Serial = -1, Level = level, LookId = lookId, Items = items.ToList() };
 
-    /// <summary>A height card with the given height (tutorials / tests).</summary>
-    public static CardSpec Custom(LevelDef level, int lookId, int heightCm) =>
-        new() { Serial = -1, Level = level, LookId = lookId, HeightCm = heightCm };
-
-    /// <summary>Generation order (GDD II.D): answer -> count -> base character (caller) -> layout -> distractors.</summary>
-    public static CardSpec Make(LevelDef level, int serial, int lookId, Answer answer, bool easy, Random rng)
-    {
-        if (level.Measures)
+    /// <summary>A height card with the given height (tutorials / tests); hat = 0 tall hat, 1 tall hair.</summary>
+    public static CardSpec Custom(LevelDef level, int lookId, int heightCm, int? hat = null) =>
+        new()
         {
-            var (min, max) = level.HeightBand(answer);
-            int h = rng.Next(min, max + 1);
-            return new CardSpec { Serial = serial, Level = level, LookId = lookId, HeightCm = h };
-        }
-        return new CardSpec { Serial = serial, Level = level, LookId = lookId, Items = CardLayout.Build(level, level.CountFor(answer), easy, rng) };
+            Serial = -1, Level = level, LookId = lookId, HeightCm = heightCm,
+            Items = hat is int h ? new[] { new ItemPlacement(ItemKind.Hat, h, 0, false) } : Array.Empty<ItemPlacement>(),
+        };
+
+    /// <summary>A counting card with exactly <paramref name="count"/> targets (L1 eyes / L2 ribs).</summary>
+    public static CardSpec Counting(LevelDef level, int serial, int lookId, int count, bool easy, Random rng) =>
+        new() { Serial = serial, Level = level, LookId = lookId, Items = CardLayout.Build(level, count, easy, rng) };
+
+    /// <summary>A height card inside band <paramref name="band"/>; later cards may carry one hat / tall hair.</summary>
+    public static CardSpec Height(LevelDef level, int serial, int lookId, int band, bool easy, Random rng)
+    {
+        var (min, max) = level.BandHeights(band, centered: easy);
+        int h = rng.Next(min, max + 1);
+        var items = new List<ItemPlacement>();
+        if (!easy && rng.Next(3) == 0) items.Add(new ItemPlacement(ItemKind.Hat, rng.Next(2), 0, false));
+        return new CardSpec { Serial = serial, Level = level, LookId = lookId, HeightCm = h, Items = items };
     }
 }
 
 public static class CardLayout
 {
-    public const int EyeSockets = 4;
-    public const int RibRows = 6;
-    public const int ScarSpots = 4;
+    /// <summary>L1 socket order used for easy cards: the two upper, the two lower, then the chin.</summary>
+    private static readonly int[] EasyOrder = { 0, 1, 2, 3, 4 };
 
     public static List<ItemPlacement> Build(LevelDef level, int targetCount, bool easy, Random rng)
     {
-        if (level.FixedSockets) return BuildEyes(targetCount, easy, rng);
-        if (level.Target == ItemKind.Rib) return BuildRibs(level, targetCount, easy, rng);
+        if (level.FixedSockets) return BuildEyes(level.Sockets, targetCount, easy, rng);
+        if (level.Xray) return Enumerable.Range(0, targetCount).Select(i => new ItemPlacement(ItemKind.Rib, i, 0f, false)).ToList();
         throw new NotSupportedException("No layout for target " + level.Target);
     }
 
-    /// <summary>L1: four fixed sockets. Easy cards fill the normal positions first; later the empty sockets vary.</summary>
-    private static List<ItemPlacement> BuildEyes(int targetCount, bool easy, Random rng)
+    /// <summary>L1: five fixed painted sockets. Easy cards fill the face sockets first (no moving empty socket);
+    /// later the empty sockets move between the five positions (CDD II.K).</summary>
+    private static List<ItemPlacement> BuildEyes(int sockets, int targetCount, bool easy, Random rng)
     {
-        List<int> pupilSlots;
-        if (easy)
-        {
-            pupilSlots = new List<int> { 0, 1, 2, 3 }.Take(targetCount).ToList();
-            if (targetCount == 3 && rng.Next(2) == 0) pupilSlots = new List<int> { 0, 1, 3 };
-        }
-        else pupilSlots = Shuffle(new List<int> { 0, 1, 2, 3 }, rng).Take(targetCount).ToList();
-
+        var pupilSlots = easy
+            ? EasyOrder.Take(targetCount).ToList()
+            : Shuffle(Enumerable.Range(0, sockets).ToList(), rng).Take(targetCount).ToList();
         var items = new List<ItemPlacement>();
-        for (int s = 0; s < EyeSockets; s++)
+        for (int s = 0; s < sockets; s++)
             items.Add(new ItemPlacement(pupilSlots.Contains(s) ? ItemKind.EyePupil : ItemKind.EyeEmpty, s, 0f, false));
-        return items;
-    }
-
-    /// <summary>L2: ribs in rows of the torn-chest window, then 0..cap distractors (each a distinct spot).</summary>
-    private static List<ItemPlacement> BuildRibs(LevelDef level, int targetCount, bool easy, Random rng)
-    {
-        var items = new List<ItemPlacement>();
-        // Easy: one solid block of ribs from the top. Later: any rows.
-        var rows = easy
-            ? Enumerable.Range(rng.Next(RibRows - targetCount + 1), targetCount).ToList()
-            : Shuffle(Enumerable.Range(0, RibRows).ToList(), rng).Take(targetCount).OrderBy(r => r).ToList();
-        float maxRot = easy ? 0f : 6f;
-        foreach (int r in rows)
-            items.Add(new ItemPlacement(ItemKind.Rib, r, (float)(rng.NextDouble() * 2 - 1) * maxRot, rng.Next(2) == 0));
-
-        int cap = easy ? level.MaxDistractorsEasy : level.MaxDistractorsLater;
-        int n = rng.Next(cap + 1);
-        var scarSpots = Shuffle(Enumerable.Range(0, ScarSpots).ToList(), rng);
-        var usedKinds = new HashSet<ItemKind>();
-        int scarIdx = 0;
-        for (int i = 0; i < n; i++)
-        {
-            var options = level.Distractors.Where(k => k == ItemKind.Scar || !usedKinds.Contains(k)).ToArray();
-            var kind = options[rng.Next(options.Length)];
-            usedKinds.Add(kind);
-            int slot = kind == ItemKind.Scar ? scarSpots[scarIdx++] : 0;
-            float rot = kind == ItemKind.Scar ? (float)(rng.NextDouble() * 2 - 1) * 35f : 0f;
-            items.Add(new ItemPlacement(kind, slot, rot, rng.Next(2) == 0));
-        }
         return items;
     }
 
@@ -127,10 +102,11 @@ public static class CardLayout
 }
 
 /// <summary>
-/// Controlled-random ordinary deck (GDD II.D). Every hidden batch of 6 holds 2 fewer / 2 equal / 2 more, and across
-/// batches: same direction at most 2 in a row, non-equal at most 3 in a row, the same base character never twice in a
-/// row, and recent cards avoid exact repeats (appearance is relaxed first if all constraints cannot hold; answers never
-/// are). Rules never change with performance; the seed fully determines the deck.
+/// Controlled-random ordinary deck (CDD II.D / II.E). Every hidden batch of 6 holds 2 fewer / 2 equal / 2 more
+/// (L3: one each from bands 1, 2, 4, 5 and two from band 3), and across batches: same direction at most 2 in a row,
+/// non-equal at most 3 in a row, the same base character never twice in a row (when there is more than one), and
+/// recent cards avoid exact repeats (appearance is relaxed first; answers never are). Rules never change with
+/// performance; the seed fully determines the deck.
 /// </summary>
 public sealed class DeckGenerator
 {
@@ -141,6 +117,8 @@ public sealed class DeckGenerator
     private readonly LinkedList<string> _recentSignatures = new();
     private int _lastLook = -1;
     private int _serial;
+    // L3: alternate between the two short bands and the two tall bands so every batch covers 1, 2, 4 and 5.
+    private int _shortToggle, _tallToggle;
 
     private static readonly List<Answer[]> AllBatchOrders = BuildOrders();
 
@@ -148,6 +126,8 @@ public sealed class DeckGenerator
     {
         _level = level;
         _rng = new Random(seed);
+        _shortToggle = _rng.Next(2);
+        _tallToggle = _rng.Next(2);
     }
 
     public IReadOnlyList<Answer> History => _history;
@@ -160,12 +140,27 @@ public sealed class DeckGenerator
         _history.Add(answer);
         bool easy = _serial < GameConfig.EasyCardCount;
 
+        int band = 0;
+        if (_level.Measures)
+        {
+            int target = _level.TargetBand;
+            band = answer switch
+            {
+                Answer.Equal => target,
+                Answer.Less => target - 2 + (_shortToggle++ % 2),     // bands 1 / 2
+                _ => target + 1 + (_tallToggle++ % 2),                // bands 4 / 5
+            };
+        }
+
         var looks = _level.LookIds.Where(l => l != _lastLook).ToArray();
+        if (looks.Length == 0) looks = _level.LookIds;
         CardSpec? card = null;
         for (int attempt = 0; attempt < 40; attempt++)
         {
             int look = looks[_rng.Next(looks.Length)];
-            card = CardSpec.Make(_level, _serial, look, answer, easy, _rng);
+            card = _level.Measures
+                ? CardSpec.Height(_level, _serial, look, band, easy, _rng)
+                : CardSpec.Counting(_level, _serial, look, _level.CountFor(answer), easy, _rng);
             if (!_recentSignatures.Contains(card.Signature)) break;
         }
         _serial++;
@@ -227,31 +222,39 @@ public sealed class DeckGenerator
 }
 
 /// <summary>
-/// Verified candidate pool (GDD II.G): separate from the ordinary deck; an archived ID never repeats in the same run;
-/// a candidate who timed out may appear again.
+/// Archive-stage Undead Soulmates (CDD V5.2 II.G): each time the streak target is reached, a new candidate is built
+/// at random from the level's ordinary art and always meets the request (L1 exactly 3 pupils in random sockets,
+/// L2 the 5-rib X-ray, L3 a height of 172-178 cm). Separate from the ordinary deck; looks avoid repeats in a run.
+/// S1-S3 never appear here.
 /// </summary>
-public sealed class TrueCandidatePool
+public sealed class ArchiveCandidates
 {
     private readonly LevelDef _level;
     private readonly Random _rng;
+    private readonly HashSet<string> _used = new();
 
-    public TrueCandidatePool(LevelDef level, int seed)
+    public ArchiveCandidates(LevelDef level, int seed)
     {
         _level = level;
         _rng = new Random(seed ^ 0x5A5A);
     }
 
-    public TrueCandidateDef Pick(IReadOnlyCollection<string> archivedIds)
+    public CardSpec Next()
     {
-        var choices = _level.TruePool.Where(c => !archivedIds.Contains(c.Id)).ToArray();
-        return choices[_rng.Next(choices.Length)];
+        CardSpec card = Build(_level, _rng);
+        for (int attempt = 0; attempt < 30 && _used.Contains(card.Signature); attempt++) card = Build(_level, _rng);
+        _used.Add(card.Signature);
+        return card;
     }
 
-    /// <summary>The verified card: always meets the request; stable per ID.</summary>
-    public static CardSpec CardFor(LevelDef level, TrueCandidateDef def)
+    public static CardSpec Build(LevelDef level, Random rng)
     {
-        int hash = 17;
-        foreach (char c in def.Id) hash = unchecked(hash * 31 + c);
-        return CardSpec.Make(level, -1, def.LookId, Answer.Equal, easy: true, new Random(hash));
+        int look = level.LookIds[rng.Next(level.LookIds.Length)];
+        if (level.Measures)
+        {
+            var (min, max) = level.BandHeights(level.TargetBand, centered: false);
+            return new CardSpec { Serial = -1, Level = level, LookId = look, HeightCm = rng.Next(min, max + 1) };
+        }
+        return CardSpec.Counting(level, -1, look, level.TargetCount, easy: false, rng);
     }
 }
