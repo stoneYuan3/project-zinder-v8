@@ -270,8 +270,6 @@ public partial class DialogueOverlay : Control
     /// <summary>The four folders on the desk (3 requests + Morta's), and an opened / stamped one when a line shows it.</summary>
     private void PaintDeskProps(Painter p)
     {
-        var folder = V52.Tex("ui/folder.png");
-        var special = V52.Tex("ui/folder_special.png");
         if (_deskFolder != null)
         {
             p.DrawRect(new Rect2(0, 0, 1920, 1080), new Color(0, 0, 0, 0.25f));
@@ -283,16 +281,39 @@ public partial class DialogueOverlay : Control
         // v8.5: the closed stack in the middle of the desk, the wine 4th folder at the back peeking out. Hover = the
         // whole stack sways left-right once; INTRO10 = only the 4th folder jiggles. Reduced motion skips both.
         float Decay(float at, float len, out float u) { u = (p.Time - at) / len; return u is >= 0 and < 1 && !G.ReduceMotion ? 1 - u : 0; }
-        float sway = Decay(_wobbleAt, StackWobbleSeconds, out float su) * Mathf.Sin(su * Mathf.Pi * 3) * 0.07f;
+        float sway = StackSway(p.Time - _wobbleAt);
         float nudgeK = Decay(_nudgeAt, NudgeSeconds, out float nu);
-        var pivot = new Vector2(FolderStack.GetCenter().X, FolderStack.End.Y);
+        var nudge = new Vector2(Mathf.Sin(nu * Mathf.Pi * 4) * 9, -Mathf.Abs(Mathf.Sin(nu * Mathf.Pi * 2)) * 8) * nudgeK;
+        DrawFolderStack(p, FolderStack, sway, nudge);
+    }
+
+    /// <summary>
+    /// The closed stack of 4 request folders (3× folder.png, Morta's wine folder at the back peeking up-right), scaled
+    /// to <paramref name="area"/> (the intro's 260×206 stack = scale 1). <paramref name="sway"/> rotates the whole stack
+    /// about its bottom centre; <paramref name="fourthOffset"/> moves only the wine folder (intro scale px). Shared by
+    /// the intro and the front desk.
+    /// </summary>
+    /// <summary>The one-shot hover sway (radians), <paramref name="since"/> seconds after the cursor entered.</summary>
+    public static float StackSway(float since)
+    {
+        float u = since / StackWobbleSeconds;
+        return u is >= 0 and < 1 && !G.ReduceMotion ? (1 - u) * Mathf.Sin(u * Mathf.Pi * 3) * 0.07f : 0;
+    }
+
+    public static void DrawFolderStack(CanvasItem p, Rect2 area, float sway, Vector2 fourthOffset = default)
+    {
+        var folder = V52.Tex("ui/folder.png");
+        var special = V52.Tex("ui/folder_special.png");
+        float k = area.Size.X / FolderStack.Size.X;
+        var size = FolderSize * k;
+        var pivot = new Vector2(area.GetCenter().X, area.End.Y);
         p.DrawSetTransform(pivot, sway, Vector2.One);
         for (int i = 3; i >= 0; i--)
         {
             var tex = i == 3 ? special : folder;
-            var pos = new Vector2(FolderStack.Position.X + 8 + i * 8, FolderStack.End.Y - FolderSize.Y - i * 10) - pivot;
-            if (i == 3) pos += new Vector2(Mathf.Sin(nu * Mathf.Pi * 4) * 9, -Mathf.Abs(Mathf.Sin(nu * Mathf.Pi * 2)) * 8) * nudgeK;
-            var r = new Rect2(pos, FolderSize);
+            var pos = new Vector2(area.Position.X + (8 + i * 8) * k, area.End.Y - size.Y - i * 10 * k) - pivot;
+            if (i == 3) pos += fourthOffset * k;
+            var r = new Rect2(pos, size);
             if (tex != null) p.DrawTextureRect(tex, r, false);
             else Art.DrawFolder(p, r);
         }

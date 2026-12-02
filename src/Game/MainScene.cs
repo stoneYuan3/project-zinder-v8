@@ -43,7 +43,9 @@ public partial class MainScene : Control
     private VBoxContainer _hubButtons = null!;
     private TaskCompletionSource<string>? _hubTcs;
     private bool _folderHover;
-    static readonly Rect2 FolderStack = new(520, 660, 860, 400);   // the cream folders on the office desk
+    /// <summary>v8.5: the intro's drawn folder stack, 1.6× larger, in the middle of the front desk.</summary>
+    static readonly Rect2 FolderStack = new(752, 560, 416, 330);
+    private float _hubWobbleAt = -10;
 
     private bool _busy;
     private bool _permanentSign;
@@ -240,9 +242,17 @@ public partial class MainScene : Control
     {
         _hub = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore, Visible = false }, 0, 0, 1920, 1080);
         AddChild(_hub);
+        // v8.5: the same room + desk layers as the story scenes (no painted folder pile), with the drawn stack on top
+        _hub.AddChild(DialogueOverlay.OfficeRoom());
+        _hub.AddChild(DialogueOverlay.OfficeDesk());
         _hubFolders = new Painter { Paint = PaintHubFolders, Animated = true, MouseFilter = MouseFilterEnum.Stop };
         UiKit.Place(_hubFolders, FolderStack.Position.X, FolderStack.Position.Y, FolderStack.Size.X, FolderStack.Size.Y);
-        _hubFolders.MouseEntered += () => { _folderHover = NextRequest() != null || Save.FirstCleared.Any(x => x); UpdateFolderCursor(); };
+        _hubFolders.MouseEntered += () =>
+        {
+            _folderHover = NextRequest() != null || Save.FirstCleared.Any(x => x);
+            if (_folderHover) _hubWobbleAt = _hubFolders.Time;   // one sway per entry, like the intro
+            UpdateFolderCursor();
+        };
         _hubFolders.MouseExited += () => _folderHover = false;
         _hubFolders.GuiInput += ev =>
         {
@@ -273,19 +283,9 @@ public partial class MainScene : Control
     private void UpdateFolderCursor() =>
         _hubFolders.MouseDefaultCursorShape = _folderHover ? CursorShape.PointingHand : CursorShape.Arrow;
 
-    /// <summary>Hover = the folder stack (painted into office.png) bobs a little; no outline glow.</summary>
-    private void PaintHubFolders(Painter p)
-    {
-        if (!_folderHover) return;
-        var tex = V52.Tex("bg/office.png");
-        if (tex == null) return;
-        // the backdrop covers (-20,-20)-(1940,1100) keeping aspect: map this rect back into the texture
-        float k = Mathf.Max(1960f / tex.GetWidth(), 1120f / tex.GetHeight());
-        var origin = new Vector2(-20 + (1960 - tex.GetWidth() * k) / 2, -20 + (1120 - tex.GetHeight() * k) / 2);
-        var src = new Rect2((FolderStack.Position - origin) / k, FolderStack.Size / k);
-        float bob = -Mathf.Abs(Mathf.Sin(p.Time * 9)) * 7;
-        p.DrawTextureRectRegion(tex, new Rect2(new Vector2(0, bob), p.Size), src);
-    }
+    /// <summary>The intro's folder stack, larger; it sways once each time the cursor enters (no outline glow).</summary>
+    private void PaintHubFolders(Painter p) =>
+        DialogueOverlay.DrawFolderStack(p, new Rect2(Vector2.Zero, p.Size), DialogueOverlay.StackSway(p.Time - _hubWobbleAt));
 
     const float ButtonsCx = 240 + 420 / 2f;   // centre of the title button column
     static readonly Color TaglineColor = new("#9BCB3C"), TaglineOutlineColor = new("#1E3A2B");
