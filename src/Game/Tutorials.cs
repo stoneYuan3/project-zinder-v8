@@ -63,7 +63,34 @@ public static class Tutorials
         await UiKit.Wait(v, 0.35);
     }
 
+    static string DirHint(SwipeDir d) => G.T(d switch { SwipeDir.Left => "tut.hint.left", SwipeDir.Up => "tut.hint.up", _ => "tut.hint.right" });
+
     static string Line(string id) => G.Story.Line(id)?.Text(G.Lang) ?? id;
+
+    /// <summary>
+    /// Doc F.2: one direction step. The screen dims except the one arrow and the dialog box; only the right key moves
+    /// the card (echo / Enter / Space never do). A wrong direction shows TUT102A in the same box for about 1 s, then
+    /// the step's line comes back. One press = one step.
+    /// </summary>
+    static async Task DirectionStep(GameplayView v, string lineId, CardSpec card, SwipeDir dir)
+    {
+        await v.TutShowCard(card);
+        v.TutSayLine(lineId, DirHint(dir));
+        v.TutGuide(dir);
+        v.TutSpotlight("arrow:" + dir);
+        while (true)
+        {
+            var d = await v.TutWaitDir();
+            if (d == dir) break;
+            G.Sfx.Play(SfxEvent.Wrong);
+            v.TutSayLine("TUT102A", DirHint(dir));
+            await UiKit.Wait(v, 1.0);
+            v.TutSayLine(lineId, DirHint(dir));
+        }
+        v.TutGuide(null);
+        v.TutSendCard(dir, false);
+        await UiKit.Wait(v, 0.35);
+    }
 
     /// <summary>Random cards with no help until one is right. A wrong answer shows the right direction and a new card.</summary>
     static async Task Solo(GameplayView v, LevelDef level, int seed, string wrongLine)
@@ -90,24 +117,22 @@ public static class Tutorials
         v.TutSayLine("TUT100");
         await v.TutWaitContinue();
 
-        // 1. pupils vs empty sockets: 2 pupils, 3 empty
+        // 1. pupils vs empty sockets: 2 pupils + 2 empty sockets (the 4 face sockets only)
         await v.TutShowCard(Eyes(l, 0, 0, 1));
         v.TutHighlight(true, true);
         v.TutSayLine("TUT101");
         await v.TutWaitContinue();
-        v.TutSayLine("TUT101A");
-        await v.TutWaitContinue();
         v.TutHighlight(false, false);
         v.TutSendCard(SwipeDir.Down, false);
 
-        // 2. guided: 2 -> left, 3 -> up, 4 -> right
-        v.TutSayLine("TUT102");
-        await Guided(v, Eyes(l, 1, 0, 3));
-        await Guided(v, Eyes(l, 2, 0, 1, 4));
-        await Guided(v, Eyes(l, 0, 0, 1, 2, 3));
+        // 2. direction steps (doc F.2): everything dims except the one arrow and the dialog box; only that key works
+        await DirectionStep(v, "TUT102", Eyes(l, 1, 0, 3), SwipeDir.Left);
+        await DirectionStep(v, "TUT102D", Eyes(l, 2, 0, 1, 2, 3), SwipeDir.Right);
+        await DirectionStep(v, "TUT102E", Eyes(l, 0, 0, 1, 2), SwipeDir.Up);
+        v.TutSpotlight(null);
 
         // 3. one card with no arrow
-        v.TutSayLine("TUT102B");
+        v.TutSayLine("TUT102B", G.T("tut.hint.any_dir"));
         await Solo(v, l, 101, "TUT102C");
 
         // 4. streak demo from 9 / 10
@@ -123,7 +148,7 @@ public static class Tutorials
             v.TutSayLine("TUT103C");
             await v.TutWaitContinue();
             v.TutBox(false);   // the dots under the card show 9/10
-            var card = Eyes(l, 1, 1, 2, 4);
+            var card = Eyes(l, 1, 0, 2, 3);
             await v.TutShowCard(card);
             var d = await v.TutWaitDir();
             bool ok = d == card.CorrectDir;
@@ -135,7 +160,8 @@ public static class Tutorials
             await UiKit.Wait(v, 1.0);
         }
 
-        // 5. archive practice (free retries), then spotlight the archive progress (still 0/3)
+        // 5. archive practice (random candidates, free retries), then TUT105C with only Morta, the box and the
+        //    archive area bright (doc F.3)
         v.TutSayLine("TUT105");
         await v.TutWaitContinue();
         v.TutBox(false);
@@ -149,17 +175,18 @@ public static class Tutorials
         v.Tut.Streak = 0;
         v.TutFeedback(Line("TUT105B"), false);
         await UiKit.Wait(v, 1.4);
+        v.TutSpotlight("archive");
         v.TutSayLine("TUT105C");
         await v.TutWaitContinue();
+        v.TutSpotlight(null);
 
-        // 6. the 3-second ring: let it run out once (keys do nothing)
+        // 6. the 3-second ring (doc F.4): after continue the box closes, the ring and the fire bar run 3 s (red in the
+        //    last second), keys do nothing, the card drops, the streak resets, then TUT104B
         v.Tut.Streak = 4;
         await v.TutShowCard(Eyes(l, 2, 0, 1));
         v.TutSayLine("TUT104");
         await v.TutWaitContinue();
-        v.TutSayLine("TUT104A");
-        await v.TutWaitContinue();
-        v.TutBox(false);   // the ring and the fire bar run out
+        v.TutBox(false);
         await v.TutWindow(l.AnswerWindowSeconds);
         v.TutDropCard();
         v.Tut.Streak = 0;
@@ -167,11 +194,10 @@ public static class Tutorials
         await UiKit.Wait(v, 0.6);
         v.TutSayLine("TUT104B");
         await v.TutWaitContinue();
-
         // 7. spotlight the Chaos brains, then the demo: 0 -> 3, petals for 3 s; Chaos never ends the level
         v.TutSayLine("TUT104C");
         await v.TutWaitContinue();
-        v.TutSayLine("TUT106");
+        v.TutSayLine("TUT106", G.T("tut.hint.wait"));
         await v.TutShowCard(Eyes(l, 0, 0, 1, 3));
         for (int i = 1; i <= l.ChaosThreshold; i++)
         {
@@ -181,14 +207,14 @@ public static class Tutorials
         }
         v.TutChaos(true, 0);
         G.Sfx.Play(SfxEvent.ChaosStart);
-        v.TutSayLine("TUT106A");
+        v.TutSayLine("TUT106A", G.T("tut.hint.wait"));
         await UiKit.Wait(v, l.ChaosSeconds);
         v.TutChaos(false, 0);
         await v.TutWaitContinue();
         v.TutSendCard(SwipeDir.Down, false);
 
         // 8. final judgment without help, then 9. closing line
-        v.TutSayLine("TUT107");
+        v.TutSayLine("TUT107", G.T("tut.hint.any_dir"));
         await Solo(v, l, 202, "TUT102C");
         v.TutSayLine("TUT108");
         await v.TutWaitContinue();
@@ -216,11 +242,11 @@ public static class Tutorials
         v.TutSendCard(SwipeDir.Down, false);
 
         // 3. practice: exactly the target -> up
-        v.TutSay("", G.F("tut.l2.practice", l.TargetCount));
+        v.TutSay("", G.F("tut.l2.practice", l.TargetCount), DirHint(SwipeDir.Up));
         await Guided(v, Xray(l, l.TargetCount));
 
         // 4. on your own: one more than the target -> right
-        v.TutSayLine("TUT203");
+        v.TutSayLine("TUT203", G.T("tut.hint.any_dir"));
         while (true)
         {
             var card = Xray(l, l.TargetCount + 1);
@@ -271,7 +297,7 @@ public static class Tutorials
 
         // 4. a mismeasure, demonstrated: stamp, streak back to zero
         await v.TutShowCard(CardSpec.Custom(l, 2, 172));
-        v.TutSayLine("TUT307");
+        v.TutSayLine("TUT307", G.T("tut.hint.wait"));
         await v.TutAutoMeasure(195, slow * 2);
         await v.TutFileMeasured(195);
         v.Tut.Streak = 0;

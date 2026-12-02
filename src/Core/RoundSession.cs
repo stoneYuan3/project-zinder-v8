@@ -114,6 +114,8 @@ public sealed class RoundSession
     public IReadOnlyList<CardSpec> ArchivedCards => _archived;
     public IReadOnlyList<string> ArchivedIds => _archived.Select(c => c.Signature).ToList();
     public int ArchivedCount => _archived.Count;
+    /// <summary>v8.4: the level's partner (S1-S3) has been archived this run. Required to clear; resets per run.</summary>
+    public bool PartnerArchived { get; private set; }
 
     public event Action<RoundEvent>? OnEvent;
     public event Action<LogEvent>? OnLog;
@@ -367,12 +369,12 @@ public sealed class RoundSession
     {
         Phase = RoundPhase.Archive;
         ArchiveStage = ArchiveStage.Entering;
-        ArchiveCard = _candidates.Next();
+        ArchiveCard = _candidates.Next(PartnerArchived);
         ArchiveTaps = 0;
         ArchiveTimeLeft = ArchiveDuration;
         ArchiveAttempts++;
         Log("archive_enter", ("look", ArchiveCard.LookId), ("value", ArchiveCard.Measures ? ArchiveCard.HeightCm : ArchiveCard.TargetCount),
-            ("signature", ArchiveCard.Signature));
+            ("signature", ArchiveCard.Signature), ("partner", ArchiveCard.Partner));
         Emit(RoundEvent.ArchiveStarted);
     }
 
@@ -401,11 +403,12 @@ public sealed class RoundSession
         FleshFromArchives += GameConfig.FleshPerArchive;
         AddFlesh(GameConfig.FleshPerArchive, "archive");
         _archived.Add(ArchiveCard!);
+        if (ArchiveCard!.Partner) PartnerArchived = true;
         Streak = 0;
         ArchiveStage = ArchiveStage.None;
         Log("archive_result", ("result", "success"), ("archived", _archived.Count));
         Emit(RoundEvent.ArchiveSuccess);
-        if (_archived.Count >= Level.ArchiveGoal)     // quota is checked before main time
+        if (_archived.Count >= Level.ArchiveGoal && PartnerArchived)     // quota (with the partner) before main time
         {
             Win();
             return;

@@ -18,7 +18,9 @@ public static class GameConfig
     public static double? MarkerSpeedCmPerSec { get; set; }
     public static double? ZoneHalfCm { get; set; }
     /// <summary>L3 tutorial slow practice speed.</summary>
-    public static double TutorialSlowCmPerSec { get; set; } = 40;
+    public static double TutorialSlowCmPerSec { get; set; } = 60;
+    /// <summary>Story prop display frame scale (v8.4: 85 % of the v8.3 size, tunable).</summary>
+    public static float PropFrameScale { get; set; } = 0.85f;
 
     // ---- Flesh (GDD II.J) ----
     public static int FleshPerCorrect { get; set; } = 2;
@@ -69,7 +71,8 @@ public static class GameConfig
         ChaosThreshold = null;
         MarkerSpeedCmPerSec = null;
         ZoneHalfCm = null;
-        TutorialSlowCmPerSec = 40;
+        TutorialSlowCmPerSec = 60;
+        PropFrameScale = 0.85f;
         FleshPerCorrect = 2;
         FleshPerWrong = 1;
         FleshPerArchive = 10;

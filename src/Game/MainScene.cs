@@ -129,10 +129,30 @@ public partial class MainScene : Control
         _logo.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.04f, 0.16f));
         UiKit.Place(_logo, 110, 20, 900, 220);
         _title.AddChild(_logo);
-        _tagline = UiKit.Label("", 40, new Color(0.83f, 0.93f, 0.2f), HorizontalAlignment.Left, bold: true);
+        // v8.4: the artist's ZINDER logo replaces the text title (never both). The PNG has a wide transparent margin,
+        // so only its visible area is drawn, scaled with its aspect kept; the file itself is untouched.
+        if (V52.Tex("ui/logo.png") is { } logoTex)
+        {
+            var used = logoTex.GetImage()?.GetUsedRect() ?? new Rect2I(0, 0, logoTex.GetWidth(), logoTex.GetHeight());
+            var logo = new TextureRect
+            {
+                Texture = new AtlasTexture { Atlas = logoTex, Region = new Rect2(used.Position, used.Size) },
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect,
+                MouseFilter = MouseFilterEnum.Ignore,
+            };
+            // v8.5: logo + tagline form one group centred on the button column; the tagline spans the logo's width
+            float h = 200, w = h * used.Size.X / Mathf.Max(1, used.Size.Y);
+            if (w > 640) { h *= 640 / w; w = 640; }
+            _logoW = w;
+            _title.AddChild(UiKit.Place(logo, ButtonsCx - w / 2, 14, w, h));
+            _logo.Visible = false;
+            _taglineY = 14 + h + 4;
+        }
+        _tagline = UiKit.Label("", 40, new Color(0.83f, 0.93f, 0.2f), _logoW > 0 ? HorizontalAlignment.Center : HorizontalAlignment.Left, bold: true);
         _tagline.AddThemeConstantOverride("outline_size", 8);
         _tagline.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.04f, 0.16f));
-        UiKit.Place(_tagline, 130, 225, 800, 60);
+        if (_logoW > 0) UiKit.Place(_tagline, ButtonsCx - _logoW / 2 - 20, _taglineY, _logoW + 40, 70);
+        else UiKit.Place(_tagline, 130, 225, 800, 60);
         _title.AddChild(_tagline);
 
         float y = 320;
@@ -254,10 +274,26 @@ public partial class MainScene : Control
         p.DrawTextureRectRegion(tex, new Rect2(new Vector2(0, bob), p.Size), src);
     }
 
+    const float ButtonsCx = 240 + 420 / 2f;   // centre of the title button column
+    private float _logoW, _taglineY;
+
+    /// <summary>Sizes the tagline font so the text is exactly as wide as the logo (any language).</summary>
+    private void FitTagline()
+    {
+        if (_logoW <= 0 || _tagline.Text == "") return;
+        var font = _tagline.GetThemeFont("font");
+        float tw = font.GetStringSize(_tagline.Text, HorizontalAlignment.Left, -1, 40).X;
+        if (tw <= 0) return;
+        int size = Mathf.Clamp((int)(40 * _logoW / tw), 18, 90);
+        _tagline.AddThemeFontSizeOverride("font_size", size);
+        _tagline.AddThemeConstantOverride("outline_size", Mathf.Max(4, size / 5));
+    }
+
     private void RefreshTexts()
     {
         _logo.Text = G.T("title.logo");
         _tagline.Text = G.T("title.tagline");
+        FitTagline();
         _new.Text = G.T("title.new");
         _load.Text = G.T("title.load");
         _choose.Text = G.T("title.choose");
@@ -396,6 +432,9 @@ public partial class MainScene : Control
             Room("office");
             _dialogue.ResetStage();
             await _dialogue.Play("intro");
+            // v8.4: after INTRO10 Morta turns guilty without a word, then the doorbell rings
+            await _dialogue.Beat("morta", "guilty", 0.5);
+            G.Sfx.Play(SfxEvent.Doorbell);
             Save.IntroDone = true;
             G.Persist();
             await RunRequest(1);
@@ -513,7 +552,7 @@ public partial class MainScene : Control
         HideAll();
         _staff.ShowScene(StaffId.Edgar);
         _dialogue.ResetStage();
-        _dialogue.HidePortraits = true;
+        _dialogue.StaffScene = true; _staff.SetDialogueMode(true);
         await _dialogue.Play("l1_join");
         Save.EdgarIntroSeen = true;
         if (!Save.StaffRoomTutorialDone)
@@ -521,7 +560,7 @@ public partial class MainScene : Control
             await _dialogue.Play("staffroom_tut");
             Save.StaffRoomTutorialDone = true;
         }
-        _dialogue.HidePortraits = false;
+        _dialogue.StaffScene = false; _staff.SetDialogueMode(false);
         G.Persist();
         _staff.SetHighlight(null);
         await OpenStaffRoom(StaffId.Edgar);
@@ -533,9 +572,9 @@ public partial class MainScene : Control
         HideAll();
         _staff.ShowScene(StaffId.Maggie);
         _dialogue.ResetStage();
-        _dialogue.HidePortraits = true;
+        _dialogue.StaffScene = true; _staff.SetDialogueMode(true);
         await _dialogue.Play("l2_join");
-        _dialogue.HidePortraits = false;
+        _dialogue.StaffScene = false; _staff.SetDialogueMode(false);
         Save.MaggieIntroSeen = true;
         G.Persist();
         _staff.SetHighlight(null);
@@ -559,6 +598,8 @@ public partial class MainScene : Control
         Save.EndingDone = true;
         G.Persist();
         await _dialogue.Play("epilogue_a");
+        // v8.4: Morta's postcard is shown large in the middle (no prop frame); click flips it; END15 is laid out on the
+        // back by the UI (no dialog box); continue puts it away, then END16
         await _interaction.Run("postcard");
         await _dialogue.Play("epilogue_b");
         _dialogue.ResetStage();

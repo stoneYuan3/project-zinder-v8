@@ -13,14 +13,26 @@ namespace Zinder.Game;
 public partial class DialogueOverlay : Control
 {
     static GameRoot G => GameRoot.I;
-    static readonly HashSet<string> Portraits = new() { "morta", "zombella", "calla", "mortimer", "edgar", "maggie" };
+    static readonly HashSet<string> Portraits = new() { "morta", "zombella", "calla", "mortimer", "edgar", "maggie", "s1", "s2", "s3" };
 
     static readonly Vector2 BoxPos = new(250, 560);
     const float BoxK = 1.07f;
-    static readonly Rect2 NoteRect = new(520, 40, 880, 678);
+    static readonly Rect2 NoteBase = new(520, 40, 880, 678);
+    /// <summary>The prop frame, scaled about its centre by <see cref="GameConfig.PropFrameScale"/> (v8.4: 85 %).</summary>
+    static Rect2 NoteRect
+    {
+        get
+        {
+            float k = GameConfig.PropFrameScale;
+            return new Rect2(NoteBase.GetCenter() - NoteBase.Size * k / 2, NoteBase.Size * k);
+        }
+    }
+    /// <summary>Where a request folder lies open on the desk (no prop frame, v8.4).</summary>
+    static readonly Rect2 DeskFolderOpen = new(520, 440, 880, 620);
 
     private NpcView _npc = null!;
-    private Painter _prop = null!;
+    private Painter _prop = null!, _deskProps = null!;
+    private string? _deskFolder;
     private DialogBoxView _box = null!;
     private Control _room = null!, _desk = null!;
     private Label _caption = null!;
@@ -37,8 +49,10 @@ public partial class DialogueOverlay : Control
     public StoryLine? Current { get; private set; }
     public string? CurrentProp => _propId;
     public bool Active => _advanceTcs != null;
-    /// <summary>Staff-room scenes already show the speaker full-size: no portrait and no office layers then.</summary>
-    public bool HidePortraits { get; set; }
+    /// <summary>Staff-room scenes (v8.4): the staff-room background shows through (no office layers); the current
+    /// speaker's portrait still shows above the box.</summary>
+    public bool StaffScene { get; set; }
+    public string? DeskFolder => _deskFolder;
 
     /// <summary>The front-desk layers (room behind, desk in front of the character), shared with story interactions.</summary>
     public static Control OfficeRoom() => UiKit.Place(new TextureRect
@@ -72,6 +86,9 @@ public partial class DialogueOverlay : Control
         AddChild(_npc);
         _desk = OfficeDesk();
         AddChild(_desk);
+        _deskProps = new Painter { Paint = PaintDeskProps, Animated = true };
+        UiKit.Place(_deskProps, 0, 0, 1920, 1080);
+        AddChild(_deskProps);
         _prop = new Painter { Paint = PaintProp, Animated = true, Visible = false };
         UiKit.Place(_prop, 0, 0, 1920, 1080);
         AddChild(_prop);
@@ -150,8 +167,27 @@ public partial class DialogueOverlay : Control
     public void ResetStage()
     {
         _propId = null;
+        _deskFolder = null;
         _prop.Visible = false;
         _npc.Npc = "";
+    }
+
+    /// <summary>A silent beat: the character on screen with no dialog box (e.g. Morta after INTRO10).</summary>
+    public async Task Beat(string npc, string mood, double seconds)
+    {
+        Visible = true;
+        _room.Visible = _desk.Visible = _deskProps.Visible = !StaffScene;
+        _prop.Visible = false;
+        _caption.Visible = false;
+        _box.Visible = false;
+        _skip.Visible = false;
+        _npc.Mood = mood;
+        _npc.Npc = npc;
+        _npc.Modulate = Colors.White;
+        _npc.Visible = true;
+        await UiKit.Wait(this, seconds);
+        _box.Visible = true;
+        Visible = false;
     }
 
     private void Show(StoryLine line)
@@ -171,8 +207,11 @@ public partial class DialogueOverlay : Control
             _dim.Color = new Color(0, 0, 0, 0.3f);
         }
 
-        _room.Visible = _desk.Visible = !HidePortraits;
-        if (line.Prop != null) _propId = line.Prop;
+        _room.Visible = _desk.Visible = _deskProps.Visible = !StaffScene;
+        // request folders open on the desk itself (no prop frame); the box steps aside for that line
+        _deskFolder = line.Prop is { } fp && fp.StartsWith("folder") ? fp : null;
+        _box.Visible = _deskFolder == null;
+        if (line.Prop != null && _deskFolder == null) _propId = line.Prop;
         else if (Portraits.Contains(line.Speaker)) _propId = null;   // a character speaking without a prop takes the stage
         _prop.Visible = _propId != null;
         // the player's line: the character being spoken to stays, dimmed
@@ -182,12 +221,35 @@ public partial class DialogueOverlay : Control
             _npc.Mood = line.Mood ?? "neutral";
             _npc.Npc = line.Speaker;
         }
-        _npc.Visible = _propId == null && !_caption.Visible && !HidePortraits;
+        _npc.Visible = _propId == null && !_caption.Visible;
 
         _box.Set(line.Speaker, line.Text(G.Lang), line.IsAction);
     }
 
-    // ------------------------------------------------------------------ prop display frame
+    // ------------------------------------------------------------------ desk folders and prop display frame
+
+    /// <summary>The four folders on the desk (3 requests + Morta's), and an opened / stamped one when a line shows it.</summary>
+    private void PaintDeskProps(Painter p)
+    {
+        var folder = V52.Tex("ui/folder.png");
+        var special = V52.Tex("ui/folder_special.png");
+        if (_deskFolder != null)
+        {
+            p.DrawRect(new Rect2(0, 0, 1920, 1080), new Color(0, 0, 0, 0.25f));
+            PropView.Draw(p, _deskFolder, DeskFolderOpen);
+            var caption = Current?.Text(G.Lang) ?? "";
+            p.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, 1050), caption, HorizontalAlignment.Center, 1920, 34, UiKit.Ink);
+            return;
+        }
+        // the closed stack, right end of the desk (the dialog box covers the middle)
+        for (int i = 3; i >= 0; i--)
+        {
+            var tex = i == 3 ? special : folder;
+            var r = new Rect2(1665 + i * 6, 760 - i * 14, 240, 190);
+            if (tex != null) p.DrawTextureRect(tex, r, false);
+            else Art.DrawFolder(p, r);
+        }
+    }
 
     private void PaintProp(Painter p)
     {
@@ -241,7 +303,7 @@ public static class PropView
             }
             case "reject_card":
             {
-                var card = CardSpec.Custom(Levels.Get(1), 2, new[] { 0, 1, 2, 3, 4 }.Select(s => new ItemPlacement(s < 2 ? ItemKind.EyePupil : ItemKind.EyeEmpty, s, 0, false)));
+                var card = CardSpec.Custom(Levels.Get(1), 2, new[] { 0, 1, 2, 3 }.Select(s => new ItemPlacement(s < 2 ? ItemKind.EyePupil : ItemKind.EyeEmpty, s, 0, false)));
                 float k = Mathf.Min(r.Size.X / Art.CardSize.X, r.Size.Y / Art.CardSize.Y) * 0.9f;
                 var pos = r.GetCenter() - Art.CardSize * k / 2;
                 var xf = new Transform2D(0.08f, new Vector2(k, k), 0, pos);

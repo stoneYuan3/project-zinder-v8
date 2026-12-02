@@ -60,7 +60,6 @@ The art batch `#doc/asset-1201/assets` is imported into `assets/v52/<area>/`.
 - **Props:**
   - door gap / veil
   - invitation (A-PR14)
-  - brain bouquet close-up (A-PR12)
   - rib tuning fork (A-PR24)
   - cemetery notice (A-PR36)
   - quote sheet (A-PR35)

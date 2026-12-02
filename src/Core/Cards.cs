@@ -20,6 +20,9 @@ public sealed class CardSpec
     public IReadOnlyList<ItemPlacement> Items { get; init; } = Array.Empty<ItemPlacement>();
     /// <summary>Height levels: true height in cm (to the top of the skull).</summary>
     public int HeightCm { get; init; }
+    /// <summary>The level's story partner (S1-S3, v8.4): only ever an archive card; drawn as its full-body art,
+    /// never counted or measured, and always matches the request.</summary>
+    public bool Partner { get; init; }
 
     public int LevelNumber => Level.Number;
     public Mechanic Mechanic => Level.Mechanic;
@@ -28,13 +31,13 @@ public sealed class CardSpec
     public int TargetCount => Items.Count(i => i.Kind == Level.Target);
     public int DistractorCount => Items.Count(i => i.Kind == ItemKind.Hat);
     public ItemPlacement? Hat => Items.FirstOrDefault(i => i.Kind == ItemKind.Hat);
-    public Answer Answer => Measures ? Level.AnswerForHeight(HeightCm) : Level.AnswerForCount(TargetCount);
+    public Answer Answer => Partner ? Answer.Equal : Measures ? Level.AnswerForHeight(HeightCm) : Level.AnswerForCount(TargetCount);
     public SwipeDir CorrectDir => Answer.ToDir();
     /// <summary>Height levels: the 1-based band of the true height.</summary>
     public int Band => Measures ? HeightRules.BandOf(Level, HeightCm) : 0;
 
     /// <summary>Full visual identity used for "avoid recent identical card".</summary>
-    public string Signature => Measures
+    public string Signature => Partner ? "partner:" + Level.StoryPartnerId : Measures
         ? $"{LookId}:{HeightCm}:{(Hat == null ? -1 : Hat.Slot)}"
         : LookId + ":" + string.Join(",", Items.OrderBy(i => i.Kind).ThenBy(i => i.Slot).Select(i => $"{(int)i.Kind}@{i.Slot}"));
 
@@ -66,8 +69,8 @@ public sealed class CardSpec
 
 public static class CardLayout
 {
-    /// <summary>L1 socket order used for easy cards: the two upper, the two lower, then the chin.</summary>
-    private static readonly int[] EasyOrder = { 0, 1, 2, 3, 4 };
+    /// <summary>L1 socket order used for easy cards: the two upper, then the two lower.</summary>
+    private static readonly int[] EasyOrder = { 0, 1, 2, 3 };
 
     public static List<ItemPlacement> Build(LevelDef level, int targetCount, bool easy, Random rng)
     {
@@ -237,6 +240,15 @@ public sealed class ArchiveCandidates
         _level = level;
         _rng = new Random(seed ^ 0x5A5A);
     }
+
+    /// <summary>v8.4: the level's partner (S1-S3) until it has been archived this run; then random valid cards.</summary>
+    public CardSpec Next(bool partnerArchived)
+    {
+        if (!partnerArchived) return PartnerCard(_level);
+        return Next();
+    }
+
+    public static CardSpec PartnerCard(LevelDef level) => new() { Serial = -1, Level = level, LookId = 0, Partner = true };
 
     public CardSpec Next()
     {

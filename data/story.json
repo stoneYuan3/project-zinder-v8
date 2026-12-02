@@ -1,19 +1,16 @@
 {
   "intro": [
     { "id": "INTRO00", "speaker": "action", "cue": "desk_folders", "en": "The front desk. Four folders sit on the desk.", "zh": "婚介所前台。桌上放着四个文件夹。" },
-    { "id": "INTRO01", "speaker": "morta", "en": "You're the new matchmaker? Good. Sit. Don't touch the plate of brains on the left.", "zh": "你就是新来的媒人？很好，坐。左边那盘脑子别碰。" },
+    { "id": "INTRO01", "speaker": "morta", "en": "You’re the new matchmaker? Good. Sit.", "zh": "你就是新来的媒人？很好，坐。" },
     { "id": "INTRO02", "speaker": "player", "en": "I applied for the front desk.", "zh": "我应聘的是前台。" },
     { "id": "INTRO03", "speaker": "morta", "en": "Now you're promoted. Congratulations.", "zh": "现在你升职了。恭喜。" },
     { "id": "INTRO04", "speaker": "player", "en": "...Who sent all these letters?", "zh": "……这些信都是谁寄的？" },
     { "id": "INTRO05", "speaker": "morta", "en": "The dead. The first thing they do with their brains back is ask whether their ex came back too.", "zh": "死人。脑子一恢复，头一件事就是问前任有没有一起活过来。" },
     { "id": "INTRO06", "speaker": "morta", "en": "If death couldn't solve their problems, someone might as well charge for trying.", "zh": "连死亡都解决不了的问题，总得有人收费试试。" },
     { "id": "INTRO07", "speaker": "player", "en": "So what do I actually do?", "zh": "那我具体做什么？" },
-    { "id": "INTRO08", "speaker": "morta", "en": "Flip through files. Most are just corpses. Now and then one fits the client's request exactly. We call that an Undead Soulmate. Good name. Clients pay extra.", "zh": "翻档案。大多数只是尸体。偶尔有一个刚好符合客户的要求，我们管那叫‘真命天尸’。名字取得好，客户肯多付钱。" },
-    { "id": "INTRO09", "speaker": "morta", "en": "Three requests. Finish them, hire some help, and the sign out front gets your name.", "zh": "三个委托。做完，再招几个帮手，门口招牌就换你的名字。" },
-    { "id": "INTRO10", "speaker": "player", "prop": "folder4", "en": "There are four folders here.", "zh": "这里有四个文件夹。" },
-    { "id": "INTRO11A", "speaker": "action", "mood": "guilty", "prop": "ring", "en": "(Morta slides the fourth folder to the bottom of the pile and covers her ring with her right hand.)", "zh": "（把第 4 个文件夹压到最下面，右手盖住戒指）" },
-    { "id": "INTRO11", "speaker": "morta", "mood": "guilty", "prop": "ring", "en": "That one's in no hurry. It's very good at waiting.", "zh": "那个不急。它最会等了。" },
-    { "id": "INTRO12", "speaker": "action", "cue": "doorbell", "en": "The doorbell rings.", "zh": "门铃响了。" }
+    { "id": "INTRO08", "speaker": "morta", "en": "Go through the files. Most are just corpses. Once in a while, one is exactly what a client asked for. We call that an Undead Soulmate.", "zh": "翻档案。大多数只是尸体。偶尔有一个刚好符合客户的要求，我们管那叫“真命天尸”。" },
+    { "id": "INTRO09", "speaker": "morta", "en": "Finish three jobs for me, and this place is yours.", "zh": "只要你帮我做完 3 个委托，我就把这里让给你。" },
+    { "id": "INTRO10", "speaker": "player", "en": "There are four folders here.", "zh": "这里有四个文件夹。" }
   ],
 
   "l1_open_a": [
@@ -43,9 +40,10 @@
 
   "l1_tut": [
     { "id": "TUT100", "speaker": "morta", "en": "This is what the client wants: three eyes. Not one more.", "zh": "这是客户要的：三只眼。多一只都不收。" },
-    { "id": "TUT101", "speaker": "morta", "en": "Only count eyes with pupils. An empty socket is an empty house.", "zh": "只数有瞳孔的眼睛。空眼眶就是空房子。" },
-    { "id": "TUT101A", "speaker": "morta", "en": "Two houses with someone home, three empty: that's two eyes. Empty houses don't count.", "zh": "两间住了人，三间空着，就是两只眼。空房不算数。" },
-    { "id": "TUT102", "speaker": "morta", "en": "Too few, press left. Too many, press right. Just right, press up.", "zh": "太少按左，太多按右，刚好按上。" },
+    { "id": "TUT101", "speaker": "morta", "en": "Only count eyes with pupils.", "zh": "只数有瞳孔的眼睛。" },
+    { "id": "TUT102", "speaker": "morta", "en": "Too few? Press left.", "zh": "太少按左。" },
+    { "id": "TUT102D", "speaker": "morta", "en": "Too many? Press right.", "zh": "太多按右。" },
+    { "id": "TUT102E", "speaker": "morta", "en": "Exactly right? Press up.", "zh": "正好按上。" },
     { "id": "TUT102A", "speaker": "morta", "en": "Follow the glowing arrow. It's the only one here with any training.", "zh": "跟着发光的箭头按。这儿就它受过培训。" },
     { "id": "TUT102B", "speaker": "morta", "en": "Your turn. No arrow this time.", "zh": "轮到你了。这次没有箭头。" },
     { "id": "TUT102C", "speaker": "morta", "en": "Wrong pile. Count again. The dead can wait; I bill by the hour.", "zh": "分错堆了，重新数。死人等得起，我可是按小时收费的。" },
@@ -59,7 +57,6 @@
     { "id": "TUT105B", "speaker": "morta", "en": "Filed. On the job that's 10 Flesh. Training is unpaid.", "zh": "归档了。正式干活能拿 10 Flesh。培训没工资。" },
     { "id": "TUT105C", "speaker": "morta", "en": "Every Soulmate you file goes here. Three of them and the job's done.", "zh": "归档的真命天尸都记在这儿。凑齐三位，才算交差。" },
     { "id": "TUT104", "speaker": "morta", "en": "Don't stare too long. After three seconds the file goes back.", "zh": "别盯太久。三秒之后档案就得放回去。" },
-    { "id": "TUT104A", "speaker": "morta", "en": "Watch the ring around the file. Hands off the keyboard.", "zh": "看着档案外面那圈。手别碰键盘。" },
     { "id": "TUT104B", "speaker": "morta", "en": "There goes the streak. No Flesh lost, no Chaos, just a little dignity.", "zh": "连续数没了。不扣 Flesh，也不加混乱，就丢了点脸。" },
     { "id": "TUT104C", "speaker": "morta", "en": "These three brains are the Chaos meter. One lights up for every mistake.", "zh": "这三个脑子是混乱值。错一次，亮一个。" },
     { "id": "TUT106", "speaker": "morta", "en": "Too many mistakes and the client gets nervous. Nervous clients throw things. Keep working.", "zh": "错太多，客户会紧张。客户一紧张就乱扔东西。接着干。" },
@@ -84,10 +81,8 @@
     { "id": "L1WIN04A", "speaker": "zombella", "en": "You asked why three. Everyone in my family has three eyes. It runs in the family. Bring home a two-eyed one and my aunt would find fault with both of them.", "zh": "你问过为什么是三只。我们家每个人都是三只眼，祖传的。带个两只眼的回去，姑妈两只都能挑出毛病。" },
     { "id": "L1WIN05", "speaker": "zombella", "en": "One last rehearsal. I do!", "zh": "最后排练一次。我愿意！" },
     { "id": "L1WIN06", "speaker": "player", "en": "Still no.", "zh": "还是不。" },
-    { "id": "L1WIN06A", "speaker": "partner", "prop": "s1", "en": "I do.", "zh": "我愿意。" },
+    { "id": "L1WIN06A", "speaker": "s1", "en": "I do.", "zh": "我愿意。" },
     { "id": "L1WIN06B", "speaker": "zombella", "en": "(slowly turns around) ...My aunt is going to love you.", "zh": "（慢慢转过头）……姑妈会爱死你的。" },
-    { "id": "L1WIN06C", "speaker": "player", "prop": "s1", "en": "The file photo doesn't look like that.", "zh": "档案照片不长这样。" },
-    { "id": "L1WIN06D", "speaker": "zombella", "en": "Whose ID photo ever looks like them?", "zh": "谁的证件照像本人？" },
     { "id": "L1STAMP", "speaker": "action", "cue": "stamp", "prop": "folder_stamped:1", "en": "Zombella's folder gets its stamp.", "zh": "Zombella 的委托文件夹盖上了章。" }
   ],
 
@@ -143,12 +138,10 @@
 
   "l2_win_a": [
     { "id": "L2WIN01", "speaker": "calla", "en": "Three candidates. Let's hear them.", "zh": "三位候选人。听听看。" },
-    { "id": "L2WIN01A", "speaker": "partner", "prop": "s2", "en": "Should I hold my breath?", "zh": "要我屏住呼吸吗？" },
+    { "id": "L2WIN01A", "speaker": "s2", "en": "Should I hold my breath?", "zh": "要我屏住呼吸吗？" },
     { "id": "L2WIN01B", "speaker": "calla", "en": "You still breathe?", "zh": "你还有呼吸？" },
-    { "id": "L2WIN01C", "speaker": "partner", "prop": "s2", "en": "No.", "zh": "没有。" },
-    { "id": "L2WIN01D", "speaker": "calla", "en": "Good. One less noise.", "zh": "很好。杂音少一个。" },
-    { "id": "L2WIN01E", "speaker": "player", "prop": "s2", "en": "I've only ever seen this one's X-ray.", "zh": "这位，我只见过 X 光片。" },
-    { "id": "L2WIN01F", "speaker": "calla", "en": "X-rays have no sound. Irrelevant.", "zh": "X 光片没有声音。没有参考价值。" }
+    { "id": "L2WIN01C", "speaker": "s2", "en": "No.", "zh": "没有。" },
+    { "id": "L2WIN01D", "speaker": "calla", "en": "Good. One less noise.", "zh": "很好。杂音少一个。" }
   ],
 
   "l2_win_b": [
@@ -190,7 +183,7 @@
     { "id": "L3OPEN08", "speaker": "mortimer", "en": "She left before I finished the lid. She said 'forever' was too heavy a promise.", "zh": "盖子还没做完她就走了。她说‘永远’这个承诺太重。" },
     { "id": "L3OPEN09", "speaker": "mortimer", "cue": "cough", "en": "We were already dead.", "zh": "我们本来就已经死了。" },
     { "id": "L3OPEN10", "speaker": "mortimer", "prop": "notice", "en": "I moved on long ago. The cemetery board hasn't. A single occupying a double plot loses residency at the end of the month.", "zh": "我早就放下了。墓园管委会可没放下。单身占着双人墓位，月底就要注销居留。" },
-    { "id": "L3OPEN11", "speaker": "mortimer", "en": "So: one registered spouse. One seventy to one eighty; the new coffin's already cut. Measure the skull, not the hair. Hair lies.", "zh": "所以：一位登记配偶。一米七到一米八，新棺材已经裁好了。量头骨，不量头发。头发会骗人。" },
+    { "id": "L3OPEN11", "speaker": "mortimer", "en": "So: one registered spouse. 4.4 tombstones tall; the new coffin is already cut. Measure the skull, not the hair. Hair lies.", "zh": "所以：一位登记配偶。4.4 个墓碑高，新棺材已经裁好了。量头骨，不量头发。头发会骗人。" },
     { "id": "L3OPEN11A", "speaker": "mortimer", "en": "The board only accepts tombstone measurements. So I brought five.", "zh": "管委会只认墓碑的尺码。所以我带了五块。" },
     { "id": "L3OPEN11B", "speaker": "player", "en": "You carry tombstones around?", "zh": "你随身带墓碑？" },
     { "id": "L3OPEN11C", "speaker": "mortimer", "en": "Only samples.", "zh": "只带样品。" },
@@ -230,11 +223,9 @@
 
   "l3_win_c": [
     { "id": "L3WIN04", "speaker": "mortimer", "mood": "smile", "en": "Or in case someone wants to stay. There's no box for that on the form.", "zh": "或者万一有人想留下。表格上可没这一栏。" },
-    { "id": "L3WIN04A", "speaker": "partner", "prop": "s3", "en": "Does the door open from the inside?", "zh": "门能从里面打开吗？" },
+    { "id": "L3WIN04A", "speaker": "s3", "en": "Does the door open from the inside?", "zh": "门能从里面打开吗？" },
     { "id": "L3WIN04B", "speaker": "mortimer", "mood": "smile", "en": "It does.", "zh": "能。" },
-    { "id": "L3WIN04C", "speaker": "partner", "prop": "s3", "en": "Then I'll stay.", "zh": "那我留下。" },
-    { "id": "L3WIN04D", "speaker": "player", "prop": "s3", "en": "...Not like the photo again.", "zh": "……又和照片不一样。" },
-    { "id": "L3WIN04E", "speaker": "mortimer", "en": "As long as the height's right. Coffins don't look at faces.", "zh": "身高对得上就行。棺材不看脸。" },
+    { "id": "L3WIN04C", "speaker": "s3", "en": "Then I'll stay.", "zh": "那我留下。" },
     { "id": "L3WIN05", "speaker": "mortimer", "prop": "quote", "en": "Your quote. Ten percent off, for the door.", "zh": "你的报价单。打九折，算那扇门的。" },
     { "id": "L3WIN06", "speaker": "player", "en": "I'm still not dead.", "zh": "我还是没死。" },
     { "id": "L3WIN07", "speaker": "mortimer", "en": "No rush.", "zh": "不急。" }
@@ -295,7 +286,6 @@
   ],
 
   "epilogue_b": [
-    { "id": "END15", "speaker": "morta", "prop": "postcard_back", "en": "The date was a disaster; the dog bit him. I picked the dog up, and that's when I heard the heart. Exactly one, still beating, in my bag all along. No refund needed. - M. P.S. I bought the new ring myself.", "zh": "约会一塌糊涂，狗把对方咬了。我抱起它，才听见那颗心。刚好一颗，还在跳，一直就在我包里。不用退款。——M。又及：新戒指是我给自己买的。" },
     { "id": "END16", "speaker": "player", "en": "Case closed.", "zh": "结案。" }
   ],
 
@@ -316,5 +306,9 @@
     { "id": "MAG_INS01", "speaker": "maggie", "mood": "plates", "en": "Hold this plate for me, dear. Both hands.", "zh": "帮我端着这个盘子，亲爱的。两只手。" },
     { "id": "MAG_INS02", "speaker": "maggie", "mood": "plates", "en": "Hit my plates instead. Broken plates are easier to sweep up than blood.", "zh": "敲我的盘子吧。碎盘子比血好扫。" },
     { "id": "MAG_INS03", "speaker": "maggie", "mood": "plates", "en": "Hard to hammer nails with your hands full.", "zh": "手里拿着东西，就敲不了钉子了。" }
+  ],
+
+  "epilogue_card": [
+    { "id": "END15", "speaker": "morta", "en": "The date was a disaster; the dog bit him. I picked the dog up, and that's when I heard the heart. Exactly one, still beating, in my bag all along. No refund needed. - M. P.S. I bought the new ring myself.", "zh": "约会一塌糊涂，狗把对方咬了。我抱起它，才听见那颗心。刚好一颗，还在跳，一直就在我包里。不用退款。——M。又及：新戒指是我给自己买的。" }
   ]
 }

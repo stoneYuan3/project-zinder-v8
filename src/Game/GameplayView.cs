@@ -218,7 +218,7 @@ public partial class GameplayView : Control
         _stage.AddChild(_goal);
         _goalNumber = AddLabel(_goal, 150, 0, 140, 171, 124, GoalInk, HorizontalAlignment.Center, true);
         _goalUnit = AddLabel(_goal, 282, 56, 180, 100, 46, GoalInk, HorizontalAlignment.Left, true);
-        _goalRange = AddLabel(_goal, 150, 20, 300, 131, 46, GoalInk, HorizontalAlignment.Center, true);
+        _goalRange = AddLabel(_goal, 140, 20, 310, 131, 36, GoalInk, HorizontalAlignment.Center, true);
 
         _chaosTitle = AddLabel(_stage, 1415, 696, 460, 48, 34, HudInk, HorizontalAlignment.Left, true);
         _brains = new Painter { Paint = PaintBrains, Animated = true };
@@ -354,8 +354,8 @@ public partial class GameplayView : Control
         _sayLeft = 0;
         _bubble.Visible = false;
         _tutPanel.Visible = false;
-        _client.Npc = level.ClientId;
-        _column.Visible = false;   // v8.3: no tombstone scale; the zone is on the card
+        if (!_teacherUntilStart) _client.Npc = level.ClientId;
+        _column.Visible = level.Measures;   // v8.4: the tombstones are back (background only, see PaintColumn)
         _service.Visible = staff.Edgar > 0 || staff.Maggie > 0;
         _spaceHint.Visible = level.Measures;
         _stackShown = _bandsShown = 5f;
@@ -380,6 +380,8 @@ public partial class GameplayView : Control
         _lastLost = 0;
         _lastFill = 0;
         _s = new RoundSession(level, seed, staff, assist);
+        _teacherUntilStart = false;
+        _client.Npc = level.ClientId;   // the real round starts: the client takes the slot
         _s.OnEvent += OnRoundEvent;
         _log = log;
         _s.OnLog += ForwardLog;
@@ -1071,7 +1073,7 @@ public partial class GameplayView : Control
             double left = round ? (_s!.ArchiveStage == ArchiveStage.Active ? Math.Max(0, _s.ArchiveTimeLeft) : _s.ArchiveDuration) : _tut.ArchiveLeft;
             _rule.Text = G.F("tc.taps", HudTaps, GameConfig.ArchiveTapsNeeded) + "     " + G.F("tc.time", left) + "     " + G.T("tc.hint");
         }
-        else _rule.Text = _ruleText;
+        else _rule.Text = "";   // v8.4: no rule text under the play area (arrows + tags stay)
         _rule.Visible = !(_mode == Mode.Tutorial && _tutPanel.Visible);   // hidden behind the tutorial dialog box
     }
 
@@ -1081,7 +1083,7 @@ public partial class GameplayView : Control
     {
         int n = _level.Number;
         _tcTitle.Text = "♥ " + G.T("tc.title") + " ♥";
-        _fleshTitle.Text = G.T("hud.flesh_score");
+        _fleshTitle.Text = "";   // v8.4: only the word goes; panel, icon, number and pops stay
         _folderTitle.Text = G.T("hud.archive");
         _goalTitle.Text = G.T("hud.goal");
         _chaosTitle.Text = G.T("hud.chaos");
@@ -1111,7 +1113,7 @@ public partial class GameplayView : Control
         _goalRange.Visible = _level.Measures;
         _goalNumber.Text = _level.TargetCount.ToString();
         _goalUnit.Text = G.T(n == 1 ? "hud.eyes" : "hud.ribs");
-        _goalRange.Text = G.F("target.range", _level.RangeMin, _level.RangeMax);
+        _goalRange.Text = G.T("goal.l3");   // v8.4: "4.4 tombstones", no cm (still 170-180 inside)
         _goal.QueueRedraw();
         _folders.QueueRedraw();
         UpdateHud();
@@ -1145,24 +1147,19 @@ public partial class GameplayView : Control
     public const float ColumnX = 578, ColumnW = 112;
     public static float GroundScreenY => CardTopLeft.Y + HeightRules.FloorY;
 
+    /// <summary>L3 (v8.4): five tombstones stacked from the ground to 200 cm beside the card, 40 cm each, slightly
+    /// overlapping. Background only: no scale ticks, numbers, bands or glow. Same ground line and cm scale as the card.</summary>
     private void PaintColumn(Painter p)
     {
         if (!_level.Measures) return;
-        double? marker = _s is { Measuring: true } ? _s.MarkerCm : _tutMeasuring ? _tutMarker : _card?.MarkerCm;
-        float pulse = 0.5f + 0.5f * Mathf.Sin(p.Time * 4);
-        V52.DrawTombstones(p, _level, ColumnX, ColumnW, GroundScreenY, HeightRules.PxPerCm, marker, _stackShown, _bandsShown, pulse);
-        var font = G.Theme.GetFont("bold", "Fonts");
-        if (_stackShown >= _level.TombstoneCount && _bandsShown >= _level.BandCount)
+        var tex = V52.Tex("l3/tombstone.png");
+        float y(double cm) => GroundScreenY - (float)cm * HeightRules.PxPerCm;
+        for (int i = 0; i < _level.TombstoneCount; i++)
         {
-            float yTop = GroundScreenY - _level.RangeMax * HeightRules.PxPerCm;
-            p.DrawString(font, new Vector2(ColumnX - 150, yTop + 20), G.F("target.range", _level.RangeMin, _level.RangeMax), HorizontalAlignment.Right, 140, 22, Lime);
-        }
-        if (marker is { } m)
-        {
-            float y = GroundScreenY - (float)m * HeightRules.PxPerCm;
-            p.DrawLine(new Vector2(ColumnX - 24, y), new Vector2(CardTopLeft.X - 8, y), new Color(0.08f, 0.05f, 0.1f), 9);
-            p.DrawLine(new Vector2(ColumnX - 24, y), new Vector2(CardTopLeft.X - 8, y), _card?.MarkerColor ?? UiKit.Wine, 5);
-            p.DrawColoredPolygon(new[] { new Vector2(ColumnX - 40, y - 14), new Vector2(ColumnX - 14, y), new Vector2(ColumnX - 40, y + 14) }, HeartPink);
+            float bottom = y(i * _level.TombstoneCm) + 6, top = y((i + 1) * _level.TombstoneCm) - 14;
+            var r = new Rect2(ColumnX, top, ColumnW, bottom - top);
+            if (tex != null) p.DrawTextureRect(tex, r, false);
+            else Art.Fill(p, Art.RoundRect(r.Position.X, r.Position.Y, r.End.X, r.End.Y, 18), new Color(0.45f, 0.3f, 0.55f), new Color(0.08f, 0.06f, 0.1f), 3);
         }
     }
 
@@ -1170,9 +1167,8 @@ public partial class GameplayView : Control
     /// gold outline (axis-aligned holes, drawn as strips).</summary>
     private void PaintSpot(Painter p)
     {
-        if (_spotRect is not { } focus) return;
-        var holes = new List<Rect2> { focus.Grow(14) };
-        if (_tutPanel.Visible) holes.Add(new Rect2(_tutPanel.Position, _tutPanel.Size).Grow(6));
+        if (_spotHoles.Count == 0) return;
+        var holes = _spotHoles;
         var dim = new Color(0.02f, 0.01f, 0.04f, 0.72f);
         var ys = holes.SelectMany(h => new[] { h.Position.Y, h.End.Y }).Append(0).Append(p.Size.Y).Select(y => Mathf.Clamp(y, 0, p.Size.Y)).Distinct().OrderBy(y => y).ToList();
         for (int i = 0; i + 1 < ys.Count; i++)
@@ -1187,8 +1183,11 @@ public partial class GameplayView : Control
             }
             if (x < p.Size.X) p.DrawRect(new Rect2(x, y0, p.Size.X - x, y1 - y0), dim);
         }
-        float glow = 0.6f + 0.4f * Mathf.Sin(p.Time * 5);
-        p.DrawRect(focus.Grow(14), new Color(UiKit.Gold, glow), false, 6);
+        if (_spotRect is { } focus)
+        {
+            float glow = 0.6f + 0.4f * Mathf.Sin(p.Time * 5);
+            p.DrawRect(focus.Grow(14), new Color(UiKit.Gold, glow), false, 6);
+        }
     }
 
     private static void PanelBg(Painter p, Color? border = null) =>
@@ -1347,23 +1346,8 @@ public partial class GameplayView : Control
                 Art.DrawPlate(p, c + new Vector2(jolt, 0), staff.Edgar > 0 ? 16 : 22, isBroken);
             }
         }
-        int target = _s?.StreakTarget ?? Math.Max(GameConfig.StreakMin, _level.StreakTarget - GameConfig.EdgarBonus(staff.Edgar));
-        if (staff.Edgar > 0 && staff.Maggie > 0)
-        {
-            // two portraits: Edgar's effect as a badge on his frame, Maggie's plates under hers
-            var bold = G.Theme.GetFont("bold", "Fonts");
-            var badge = new Rect2(118, 206, 70, 40);
-            Art.Fill(p, Art.RoundRect(badge.Position.X, badge.Position.Y, badge.End.X, badge.End.Y, 12), UiKit.Wine, Colors.White, 2);
-            p.DrawString(bold, badge.Position + new Vector2(0, 30), "→" + target, HorizontalAlignment.Center, badge.Size.X, 24, Colors.White);
-            _serviceText.Text = "";
-            return;
-        }
-        var lines = new List<string>();
-        if (staff.Edgar > 0) lines.Add(G.F("service.edgar", staff.Edgar, GameConfig.EdgarBonus(staff.Edgar), target));
-        if (staff.Maggie > 0) lines.Add(G.F("service.maggie", staff.Maggie));
-        _serviceText.Text = string.Join("\n", lines);
-        _serviceText.Position = new Vector2(198, 100);
-        _serviceText.Size = new Vector2(210, 110);
+        // v8.4: no names, levels or ability text on the card: title, portraits, highlight and plate icons only
+        _serviceText.Text = "";
     }
     // ==================================================================
     // Tutorial hooks (GDD II.L). Keyboard only; no Flesh, Chaos or archives.
@@ -1399,6 +1383,8 @@ public partial class GameplayView : Control
         _mode = Mode.Tutorial;
         _tut = new TutState { Target = level.StreakTarget };
         _lastFill = 0;
+        // v8.4: the teacher stands in the client slot from the start (never both); the client returns at round start
+        _client.Npc = level.Number == 1 ? "morta" : "edgar";
     }
 
     public void EndTutorial()
@@ -1407,6 +1393,9 @@ public partial class GameplayView : Control
         _guide = null;
         _tutPanel.Visible = false;
         TutBox(false);
+        TutSpotlight(null);
+        _teacherUntilStart = true;   // the teacher stays in the client slot through the objective and countdown
+        _guide = null;
         _chaos.Visible = false;
         RemoveCard(ref _card);
         RemoveCard(ref _tcCard);
@@ -1467,10 +1456,13 @@ public partial class GameplayView : Control
     }
 
     /// <summary>Shows a tutorial line in the story dialog box at the bottom (same look as story dialogue).</summary>
-    public void TutSay(string speaker, string text, string? prompt = null)
+    public void TutSay(string speaker, string text, string? hint = null)
     {
         if (speaker == "") _tutBox.SetTitle(G.T("tut.title"), text);
         else _tutBox.Set(speaker, text);
+        _tutBox.SetHint(hint);   // v8.5: what to do now, right after the line
+        // v8.4: the client slot shows whoever teaches (Morta / Edgar); the player and headings keep the last one
+        if (speaker is not ("" or "player") && _client.Npc != speaker) _client.Npc = speaker;
         _tutBox.ShowHand = false;
         TutBox(true);
         _bubble.Visible = false;
@@ -1488,10 +1480,10 @@ public partial class GameplayView : Control
         if (!show) tw.TweenCallback(Callable.From(() => _tutBox.Visible = false));
     }
 
-    public void TutSayLine(string lineId, string? prompt = null)
+    public void TutSayLine(string lineId, string? hint = null)
     {
         var l = G.Story.Line(lineId);
-        if (l != null) TutSay(l.Speaker, l.Text(G.Lang), prompt);
+        if (l != null) TutSay(l.Speaker, l.Text(G.Lang), hint);
     }
 
     public void TutGuide(SwipeDir? d) => _guide = d;
@@ -1521,6 +1513,7 @@ public partial class GameplayView : Control
     public async Task TutWaitContinue()
     {
         _tutBox.ShowHand = true;
+        _tutBox.SetHint(G.T("tut.hint.continue"));
         await TutWaitKey(k => k is Key.Enter or Key.KpEnter or Key.Space);
         G.Sfx.Play(SfxEvent.DialogueAdvance);
         _tutBox.ShowHand = false;
@@ -1678,21 +1671,30 @@ public partial class GameplayView : Control
         if (_card != null) _card.ShowSkullLine = on;
     }
 
-    /// <summary>Spotlight one HUD area ("goal", "archive", "chaos", "dots", "column") or none (CDD II.L).</summary>
+    /// <summary>
+    /// v8.4 tutorial dimming (doc F): everything dims except the given holes; the tutorial dialog box is drawn above
+    /// the dim, so it always stays bright. "arrow:Left|Up|Right" = only that arrow (Morta and the card dim too);
+    /// "archive" = Morta in the client slot + the whole archive area (title, folders), the archive area highlighted.
+    /// null = off.
+    /// </summary>
     public void TutSpotlight(string? area)
     {
-        _spotRect = area switch
+        _spotHoles.Clear();
+        _spotRect = null;
+        if (area is { } a && a.StartsWith("arrow:") && Enum.TryParse<SwipeDir>(a[6..], out var dir) && _arrows.TryGetValue(dir, out var arrow))
+            _spotHoles.Add(new Rect2(arrow.Position, arrow.Size).Grow(6));
+        else if (area == "archive")
         {
-            "goal" => new Rect2(GoalRect.Position.X, GoalRect.Position.Y - 52, GoalRect.Size.X, GoalRect.Size.Y + 52),
-            "archive" => new Rect2(FolderX, FolderY - 52, 472, FolderSize + 52),
-            "chaos" => new Rect2(1405, BrainY - 52, 472, BrainSize + 52),
-            "dots" => new Rect2(ProgressRect.Position, new Vector2(ProgressRect.Size.X, 40)),
-            "column" => new Rect2(ColumnX - 40, GroundScreenY - 215 * HeightRules.PxPerCm, ColumnW + 60, 215 * HeightRules.PxPerCm),
-            _ => null,
-        };
-        _spotRect = null;   // v8.3: no spotlight dimming
-        _spot.Visible = false;
+            _spotHoles.Add(new Rect2(_client.Position, _client.Size));
+            _spotRect = new Rect2(FolderX, FolderY - 56, 472, FolderSize + 64);
+            _spotHoles.Add(_spotRect.Value.Grow(14));
+        }
+        _spot.Visible = _spotHoles.Count > 0;
     }
+
+    private readonly List<Rect2> _spotHoles = new();
+    private bool _teacherUntilStart;
+    public bool DevSpotlightOn => _spot.Visible;
 
     /// <summary>Edgar's portrait on the Today's Service card highlights once (run start, target reached, TUT200).</summary>
     public void FlashEdgar() => _edgarFlashAt = _progress.Time;

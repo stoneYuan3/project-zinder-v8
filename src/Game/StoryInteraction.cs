@@ -1,4 +1,5 @@
 using Godot;
+using Zinder.Core;
 
 namespace Zinder.Game;
 
@@ -39,7 +40,12 @@ public partial class StoryInteraction : Control
     static readonly Rect2 ClientLeft = new(40, 30, 840, 1150);
     static readonly Vector2 FaceCentre = new(840, 360);
     static readonly Rect2 Lid = new(1240, 90, 520, 780);
-    static readonly Rect2 NoteRect = new(520, 60, 880, 678);
+    static readonly Rect2 NoteBase = new(520, 60, 880, 678);
+    /// <summary>The prop frame at <see cref="GameConfig.PropFrameScale"/> (85 %), same as in dialogue.</summary>
+    static Rect2 NoteRect => new(NoteBase.GetCenter() - NoteBase.Size * GameConfig.PropFrameScale / 2, NoteBase.Size * GameConfig.PropFrameScale);
+    /// <summary>Morta's Ghoulywood postcard: large in the middle, no frame (v8.4).</summary>
+    static readonly Rect2 PostcardRect = new(240, 110, 1440, 810);
+    private Label _cardText = null!;
 
     public override void _Ready()
     {
@@ -61,6 +67,13 @@ public partial class StoryInteraction : Control
         _hint.AddThemeColorOverride("font_outline_color", new Color(0.08f, 0.04f, 0.1f));
         UiKit.Place(_hint, 160, 970, 1600, 80);
         AddChild(_hint);
+        _cardText = UiKit.Wrapped("", 34, new Color(0.42f, 0.1f, 0.16f));
+        _cardText.AddThemeFontOverride("font", G.Theme.GetFont("bold", "Fonts"));
+        _cardText.VerticalAlignment = VerticalAlignment.Center;
+        _cardText.ClipText = true;
+        UiKit.Place(_cardText, PostcardRect.Position.X + 70, PostcardRect.Position.Y + 60, PostcardRect.Size.X * 0.66f - 120, PostcardRect.Size.Y - 120);
+        _cardText.Visible = false;
+        AddChild(_cardText);
         _skip = UiKit.Button("", () => _tcs?.TrySetResult(true), 28, new Vector2(220, 74));
         UiKit.Place(_skip, 1670, 20, 220, 74);
         AddChild(_skip);
@@ -76,6 +89,7 @@ public partial class StoryInteraction : Control
         _clicks = 0;
         _lit = -1;
         _hankies.Clear();
+        _cardText.Visible = false;
         _client.Npc = kind is "door" or "photo" or "tape" or "postcard" ? "" : clientId;
         _client.Mood = kind == "handkerchief" ? "cry" : "neutral";
         var cr = kind is "nameplate" or "nail" ? ClientLeft : ClientCentre;
@@ -106,7 +120,11 @@ public partial class StoryInteraction : Control
                 _propHome = _propPos = new Vector2(960, 930);     // brass plate on the desk
                 _target = new Rect2(1380, 300, 230, 66);          // its slot on the standing lid
                 break;
-            default:                                            // photo / postcard / tape: click the prop
+            case "postcard":                                    // click flips; continue puts it away
+                _clicksNeeded = 2;
+                _clickRect = PostcardRect;
+                break;
+            default:                                            // photo / tape: click the prop
                 _clicksNeeded = 1;
                 _clickRect = NoteRect;
                 break;
@@ -127,6 +145,12 @@ public partial class StoryInteraction : Control
         {
             GetViewport()?.SetInputAsHandled();
             _tcs.TrySetResult(true);
+        }
+        // the postcard can also be flipped / put away with Enter or Space
+        else if (_kind == "postcard" && !_done && ev is InputEventKey { Pressed: true, Echo: false } k && k.Keycode is Key.Enter or Key.KpEnter or Key.Space)
+        {
+            GetViewport()?.SetInputAsHandled();
+            Click();
         }
     }
 
@@ -180,7 +204,14 @@ public partial class StoryInteraction : Control
         if (_kind == "handkerchief") _hankies.Add(_now);
         G.Sfx.Play(_kind switch { "handkerchief" => SfxEvent.Wipe, "nail" => SfxEvent.Hammer, "tape" => SfxEvent.Duet, _ => SfxEvent.Interaction });
         if (_kind is "photo" or "postcard") _flipped = true;
-        if (_clicks >= _clicksNeeded) _ = Finish(_kind switch { "tape" => 1.8, "handkerchief" => 1.3, "door" => 1.0, _ => 0.6 });
+        if (_kind == "postcard")
+        {
+            // END15 laid out by the UI inside the blank back (no dialog box)
+            _cardText.Text = _clicks == 1 ? G.Story.Line("END15")?.Text(G.Lang) ?? "" : "";
+            _cardText.Visible = _clicks == 1;
+            _hint.Text = _clicks == 1 ? G.T("tut.postcard_continue") : "";
+        }
+        if (_clicks >= _clicksNeeded) _ = Finish(_kind switch { "tape" => 1.8, "handkerchief" => 1.3, "door" => 1.0, "postcard" => 0.05, _ => 0.6 });
     }
 
     private async Task Finish(double hold)
@@ -330,9 +361,26 @@ public partial class StoryInteraction : Control
                 }
                 break;
             }
+            case "postcard":
+            {
+                if (_flipped)
+                {
+                    Art.Fill(p, Art.RoundRect(PostcardRect.Position.X, PostcardRect.Position.Y, PostcardRect.End.X, PostcardRect.End.Y, 18), new Color(0.93f, 0.88f, 0.78f), new Color(0.3f, 0.2f, 0.2f), 5);
+                    float mid = PostcardRect.Position.X + PostcardRect.Size.X * 0.66f;
+                    p.DrawLine(new Vector2(mid, PostcardRect.Position.Y + 60), new Vector2(mid, PostcardRect.End.Y - 60), new Color(0.4f, 0.3f, 0.3f), 3);
+                }
+                else
+                {
+                    var front = V52.Prop("postcard_front");
+                    Wiggle(PostcardRect, _hover);
+                    if (front != null) p.DrawTextureRect(front, PropView.Fit(front, Local(PostcardRect)), false);
+                    Reset();
+                }
+                break;
+            }
             default:
             {
-                // photo / postcard / tape in the display frame
+                // photo / tape in the display frame
                 var note = V52.Tex("ui/note.png");
                 if (note != null) p.DrawTextureRect(note, NoteRect, false);
                 var inner = new Rect2(NoteRect.Position + new Vector2(90, 80), NoteRect.Size - new Vector2(170, 140));
@@ -357,7 +405,7 @@ public partial class StoryInteraction : Control
                 break;
             }
         }
-        if (_clicksNeeded > 1 && !IsDrag)
+        if (_clicksNeeded > 1 && !IsDrag && _kind != "postcard")
             p.DrawString(bold, new Vector2(0, 950), $"{Math.Min(_clicks, _clicksNeeded)} / {_clicksNeeded}", HorizontalAlignment.Center, 1920, 34, UiKit.Gold);
     }
 }

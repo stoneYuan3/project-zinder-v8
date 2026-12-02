@@ -64,7 +64,7 @@ public sealed record LevelDef
     public ItemKind Target { get; init; } = ItemKind.EyePupil;
     public int TargetCount { get; init; } = 3;
     /// <summary>L1: number of painted sockets on every face.</summary>
-    public int Sockets { get; init; } = 5;
+    public int Sockets { get; init; } = 4;
 
     // ---- range_measure (CDD II.E) ----
     /// <summary>Requested range = one band: [RangeMin, RangeMax).</summary>
@@ -75,9 +75,9 @@ public sealed record LevelDef
     /// <summary>Generated heights stay at least this far from every band edge.</summary>
     public int BandBufferCm { get; init; } = 2;
     /// <summary>L3 sweep: a release within ± this of the true skull height is correct (the zone on the card).</summary>
-    public double ZoneHalfCm { get; init; } = 8;
+    public double ZoneHalfCm { get; init; } = 10;
     public int MarkerStartCm { get; init; } = 0;
-    public int MarkerEndCm { get; init; } = 210;
+    public int MarkerEndCm { get; init; } = 220;
     public double MarkerSpeedCmPerSec { get; init; } = 30.0;
     /// <summary>Tombstones from the ground (each one a 40 cm unit of the height scale).</summary>
     public int TombstoneCount { get; init; } = 5;
@@ -129,9 +129,9 @@ public static class Levels
         {
             Number = 1, NarrativeId = "NAR_ZOMBELLA", ClientId = "zombella", StoryPartnerId = "s1",
             Mechanic = Mechanic.CountClassify,
-            MainSeconds = 120, ArchiveGoal = 3,
+            MainSeconds = 80, ArchiveGoal = 3,
             Chaos = ChaosEffect.Petals, ChaosSeconds = 3,
-            Target = ItemKind.EyePupil, TargetCount = 3, Sockets = 5,
+            Target = ItemKind.EyePupil, TargetCount = 3, Sockets = 4,   // 4 face sockets; never the chin / mouth
             LookIds = new[] { 0, 1, 2 },                                   // assets/v52/l1/cand_{look+1}.png (source 1, 3, 4; 2 has eyes painted in)
         },
         // Level 2: Play It By Bone (Calla Marrow). X-ray art as delivered: 4 / 5 / 6 bright ribs, target 5.
@@ -139,7 +139,7 @@ public static class Levels
         {
             Number = 2, NarrativeId = "NAR_CALLA", ClientId = "calla", StoryPartnerId = "s2",
             Mechanic = Mechanic.CountClassify,
-            MainSeconds = 150, ArchiveGoal = 3,
+            MainSeconds = 100, ArchiveGoal = 3,
             Chaos = ChaosEffect.BloodSplatter, ChaosSeconds = 4,
             Target = ItemKind.Rib, TargetCount = 5,
             LookIds = new[] { 0 },                                         // assets/v52/l2/xray_{count}.png
@@ -149,10 +149,10 @@ public static class Levels
         {
             Number = 3, NarrativeId = "NAR_MORTIMER", ClientId = "mortimer", StoryPartnerId = "s3",
             Mechanic = Mechanic.RangeMeasure,
-            MainSeconds = 180, ArchiveGoal = 4,
+            MainSeconds = 120, ArchiveGoal = 4,
             Chaos = ChaosEffect.RushOrder, ChaosSeconds = 4, ChaosMarkerMultiplier = 1.3,
             RangeMin = 170, RangeMax = 180, BandEdgesCm = new[] { 150, 160, 170, 180, 190, 200 }, BandBufferCm = 2,
-            MarkerStartCm = 0, MarkerEndCm = 210, MarkerSpeedCmPerSec = 100, ZoneHalfCm = 8,
+            MarkerStartCm = 0, MarkerEndCm = 220, MarkerSpeedCmPerSec = 120, ZoneHalfCm = 10,
             LookIds = new[] { 0, 1, 2, 3, 4, 5 },                          // assets/v52/l3/cand_{look+1}.png
         },
     };

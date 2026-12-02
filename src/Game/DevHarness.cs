@@ -192,7 +192,7 @@ public partial class DevHarness : Node
         if (!c.Measures) { await Tap(KeyFor(WrongOf(c.CorrectDir))); return; }
         KeyEv(Key.Up);
         await Until(() => S == null || S.Measuring, 2);
-        await Until(() => S == null || !S.Measuring || S.MarkerCm >= 209, 5);
+        await Until(() => S == null || !S.Measuring || S.MarkerCm >= 219, 5);
         KeyEv(Key.Up, pressed: false);
         await Frames(2);
     }
@@ -275,9 +275,9 @@ public partial class DevHarness : Node
         await Snap("10_l1_play");
         Check("L1: arrow labels follow CDD V5.2 (left = fewer, right = more)", V.DevIndicatorText(SwipeDir.Left) == "<3" && V.DevIndicatorText(SwipeDir.Up) == "=3" && V.DevIndicatorText(SwipeDir.Right) == ">3",
             $"{V.DevIndicatorText(SwipeDir.Left)} {V.DevIndicatorText(SwipeDir.Up)} {V.DevIndicatorText(SwipeDir.Right)}");
-        Check("L1: rule line next to the card", V.DevRuleText.Contains("3"), V.DevRuleText);
-        Check("L1: timer 120 s, quota 3", S!.Level.MainSeconds == 120 && S.Level.ArchiveGoal == 3);
-        Check("L1: cards use 5 painted sockets", S.CurrentCard!.Items.Count == 5);
+        Check("L1: no rule text under the play area (v8.4)", V.DevRuleText == "", V.DevRuleText);
+        Check("L1: timer 80 s, quota 3", S!.Level.MainSeconds == 80 && S.Level.ArchiveGoal == 3);
+        Check("L1: cards use the 4 face sockets only", S.CurrentCard!.Items.Count == 4 && S.CurrentCard.Items.All(i => i.Slot < 4));
 
         // mouse does nothing during sorting
         await WaitReady();
@@ -314,7 +314,7 @@ public partial class DevHarness : Node
         await Snap("13_l1_one_more");
         await Correct();
         Check("L1: streak target reached -> Undead Soulmate Time", S.Phase == RoundPhase.Archive);
-        Check("L1: the archive candidate is built to the request (3 eyes)", S.ArchiveCard is { TargetCount: 3 });
+        Check("L1: the first Undead Soulmate is S1", S.ArchiveCard is { Partner: true });
         await Until(() => S.ArchiveStage == ArchiveStage.Active, 3);
         await Tap(Key.Space);
         await Tap(Key.Space);
@@ -365,7 +365,7 @@ public partial class DevHarness : Node
         await PassObjective();
         Check("L3: round starts", await WaitRound());
         await Snap("30_l3_play");
-        Check("L3: sweep from the feet at 100 cm/s, zone ±8", S!.Level.MarkerStartCm == 0 && S.Level.MarkerSpeedCmPerSec == 100 && S.Level.ZoneHalfCm == 8);
+        Check("L3: sweep from the feet at 120 cm/s to 220, zone ±10, timer 120 s", S!.Level.MarkerStartCm == 0 && S.Level.MarkerEndCm == 220 && S.Level.MarkerSpeedCmPerSec == 120 && S.Level.ZoneHalfCm == 10 && S.Level.MainSeconds == 120);
         await Tap(Key.Left);
         await Tap(Key.Right);
         await Tap(Key.Space);
@@ -387,14 +387,14 @@ public partial class DevHarness : Node
         if (S.LastMeasurement is { Correct: false }) await Snap("32_l3_mismeasured");
         await WaitReady();
         KeyEv(Key.Up);
-        await Until(() => S.MarkerCm >= 209.9, 4);
+        await Until(() => S.MarkerCm >= 219.9, 4);
         KeyEv(Key.Up, pressed: false);
         await Frames(2);
         Check("L3: holding to the top is never correct", S.LastMeasurement is { Correct: false });
         await Wrong();
         await Wrong();
         Check("L3: mismeasures are errors (Chaos)", S.Mismeasures >= 3 && S.ChaosTriggers >= 1, $"mis {S.Mismeasures} chaos {S.Chaos}");
-        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order sweep 130 cm/s", Math.Abs(S.MarkerSpeed - 130) < 1e-6, $"{S.MarkerSpeed}");
+        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order sweep 156 cm/s", Math.Abs(S.MarkerSpeed - 156) < 1e-6, $"{S.MarkerSpeed}");
         await Snap("33_l3_rush_order");
         // natural failure: let the clock run out fast
         Engine.TimeScale = 25;
@@ -414,21 +414,24 @@ public partial class DevHarness : Node
         Check("intro dialogue", await Until(() => _m.Dialogue.Active, 5));
         await Snap("40_intro");
         Check("intro starts with INTRO00", _m.Dialogue.Current?.Id == "INTRO00", _m.Dialogue.Current?.Id ?? "");
-        await DialogueUntil(id => id == "INTRO11");
-        await Snap("40b_prop_ring");
-        Check("prop display shows the ring with INTRO11", _m.Dialogue.CurrentProp == "ring", _m.Dialogue.CurrentProp ?? "");
+        await DialogueUntil(id => id == "INTRO10");
+        await Snap("40b_intro10_desk_folders");
+        Check("INTRO10: no ring / prop frame in the intro (v8.4)", _m.Dialogue.CurrentProp == null, _m.Dialogue.CurrentProp ?? "");
         await BotUntil(() => _m.Interaction.Running, 20);
         Check("L1 opens with the door-gap interaction", _m.Interaction.Kind == "door");
         await Snap("41_interaction_door");
         await BotUntil(() => _m.Dialogue.Current?.Id == "L1OPEN08A", 30);
         await Snap("41b_folder_open");
+        Check("the request folder opens on the desk (no prop frame)", _m.Dialogue.DeskFolder == "folder_open:1" && _m.Dialogue.CurrentProp == null);
         Check("L1 tutorial starts after the story", await BotUntilTrue(() => V.DevInTutorial, 40));
         Check("tutorial intro board shows", await Until(() => V.DevTutIntro, 2));
         await Sec(0.9);
         await Snap("42_tutorial_intro");
         Check("tutorial intro board leaves", await Until(() => !V.DevTutIntro, 3));
         await Sec(0.4);
-        await Snap("42b_tutorial_spotlight_goal");
+        await Snap("42b_tutorial_teacher_slot");
+        await BotUntil(() => V.DevSpotlightOn, 20);
+        await Snap("42c_tutorial_arrow_dim");
         await BotUntil(() => V.DevTutArchiving, 90);
         await Snap("43_tutorial_archive");
         await BotUntil(() => !V.DevInTutorial, 120);
@@ -443,7 +446,7 @@ public partial class DevHarness : Node
         await Snap("46_interaction_handkerchief");
         await BotUntil(() => _m.Dialogue.Current?.Id == "L1WIN06A", 20);
         await Snap("46b_partner_s1");
-        Check("S1 shown in the prop frame", _m.Dialogue.CurrentProp == "s1");
+        Check("S1 speaks from the portrait slot (not the prop frame)", _m.Dialogue.Current?.Speaker == "s1" && _m.Dialogue.CurrentProp == null);
         await BotUntil(() => _m.Dialogue.Current?.Id == "L1STAMP", 20);
         await Snap("46c_folder_stamped");
         await BotUntil(() => _m.ResultsOpen, 20);
@@ -607,7 +610,7 @@ public partial class DevHarness : Node
                 "L2OPEN04" => "a1_l2_story", "L2OPEN12A" => "a1b_l2_folder", "JOIN203" => "a2_maggie_joins", "L3OPEN01" => "a3_l3_story",
                 "L3OPEN12" => "a3b_l3_sketch", "L2WIN01A" => "a3c_partner_s2", "L3WIN04A" => "a3d_partner_s3",
                 "END00" => "a6_caption", "END02" => "a6b_photo", "END06" => "a6c_staff", "END07A" => "a6d_sign", "END10" => "a6e_ring",
-                "END15" => "a7_epilogue_postcard", _ => null,
+                "END16" => "a7_epilogue_end16", _ => null,
             };
             if (_m.Interaction.Running) shot = "a4_interaction_" + _m.Interaction.Kind;
             if (V.DevInTutorial && V.Level.Number > 1) shot = $"a5_tutorial_l{V.Level.Number}";
@@ -621,7 +624,7 @@ public partial class DevHarness : Node
         var s = G.Save;
         Check("autoplay: all three requests cleared", s.FirstCleared.All(x => x), string.Join(",", s.FirstCleared));
         Check("autoplay: ending seen and sign replaced", s.EndingDone && _m.PermanentSign);
-        Check("autoplay: epilogue postcard reached", _shots.Contains("a7_epilogue_postcard"));
+        Check("autoplay: epilogue postcard reached", _shots.Contains("a4_interaction_postcard") && _shots.Contains("a7_epilogue_end16"));
         Check("autoplay: Edgar and Maggie recruited", s.EdgarLevel >= 1 && s.MaggieLevel >= 1, $"E{s.EdgarLevel} M{s.MaggieLevel}");
         Check("autoplay: all tutorials done once", s.TutorialDone.All(x => x));
         Check("autoplay: Flesh banked / spent", s.Flesh >= 0, $"flesh {s.Flesh} edgar {s.EdgarLevel} maggie {s.MaggieLevel}");

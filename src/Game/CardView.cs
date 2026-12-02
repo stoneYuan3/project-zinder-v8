@@ -93,8 +93,18 @@ public partial class CardView : Control
         else Art.Fill(this, Art.RoundRect(0, 0, size.X, size.Y, 28), new Color(0.97f, 0.94f, 0.89f));
         DrawSetTransformMatrix(Transform2D.Identity);
 
-        switch (Spec.LevelNumber)
+        // v8.4: the level's partner (S1-S3) is shown as its full-body art (also on L2: not an X-ray)
+        int level = Spec.Partner ? 0 : Spec.LevelNumber;
+        if (Spec.Partner && V52.Character(Spec.Level.StoryPartnerId) is { } partner)
         {
+            DrawSetTransformMatrix(baseXf);
+            DrawRect(new Rect2(Vector2.Zero, size), new Color(0.88f, 0.86f, 0.93f));
+            Art.DrawFit(this, partner, new Rect2(10, 10, size.X - 20, size.Y - 20));
+            DrawSetTransformMatrix(Transform2D.Identity);
+        }
+        switch (level)
+        {
+            case 0: break;
             case 1: DrawEyes(baseXf); break;
             case 2:
                 V52.DrawXray(this, Spec.TargetCount, baseXf);

@@ -1,4 +1,28 @@
-# ZINDER: Still Dying to Meet You (v8.3)
+# ZINDER: Still Dying to Meet You (v8.4)
+
+**v8.4 implements `ZINDER 程序修改提示词（2026-12-01）.md`.** Exception: L3 measuring stays on W / ↑ (user decision), not Space.
+
+**Rules**
+- **L1:** only the 4 face sockets count; the white oval under the mouth is painted over with skin colour.
+- **Timers:** 80 / 100 / 120 s.
+- **S1 / S2 / S3:** the first Undead Soulmate of every run is the level's S1 / S2 / S3, until it is archived. Clearing requires it.
+- **L3:** sweep at 120 cm/s (Rush Order 156) from 0 to 220, zone ±10 cm. The 5 tombstones are back (background only). The goal reads "4.4 tombstones".
+
+**Screens**
+- **HUD:** no rule line, no FLESH word, no staff text on Today's Service.
+- **Dialogue:**
+  - the speaker shows in the half-body slot, S1–S3 included (named "Candidate")
+  - recruit scenes show the speaker over the staff-room background
+  - the prop frame is at 85 %
+  - request folders open on the desk
+  - Morta's postcard is shown large and flips to END15
+- **L1 tutorial:**
+  - Morta stands in the client slot until the round starts
+  - three direction steps dim everything but the arrow
+  - TUT105C spotlights Morta, the box and the archive area
+- **Title:** the artist's logo.
+
+**Text:** the lines in section E are updated; deleted lines are removed from playback.
 
 **v8.3 playtest changes (on top of V5.2):**
 - **L3 is a sweep:** hold **W / ↑**. The line rises from the candidate's feet at 100 cm/s (130 during Rush Order); release inside the glowing zone, which is **the candidate's own skull height ± 8 cm**.
@@ -105,7 +129,7 @@ v8.2 implements `CDD V5.2 中文版.md` (CDD V5.2, 2026-12-01) with the art batc
   - `archive_enter` logs the random candidate's look, value and signature.
 
 ## Placeholders (art still missing; see `ASSET_MAP.md`)
-- **Props:** door gap / veil, invitation, brain bouquet close-up, rib tuning fork, cemetery notice, quote sheet, Mortimer's postcard, the trial → permanent sign, the folded reject card (drawn from an L1 face), and the blank back of Morta's postcard (text drawn by the UI).
+- **Props:** door gap / veil, invitation, rib tuning fork, cemetery notice, quote sheet, Mortimer's postcard, the trial → permanent sign, the folded reject card (drawn from an L1 face), and the blank back of Morta's postcard (text drawn by the UI).
 - **Variants:** every character has one image; the mood variants (guilty / cry / smile / excited / plates) reuse it.
 - **L3:** the hat / tall-hair distractor is drawn in code, and so is the Mismeasured stamp.
 - **Audio:** every hook is a synthesized tone in `Sfx`; music is silent.

@@ -60,8 +60,8 @@
     "zh": "第3关：量身定做"
   },
   "level.3.desc": {
-    "en": "Mortimer Plank · hold W / ↑ to measure · 170–180 cm",
-    "zh": "Mortimer Plank · 按住 W / ↑ 量身高 · 170–180 厘米"
+    "en": "Mortimer Plank · hold W / ↑ to measure · 4.4 tombstones",
+    "zh": "Mortimer Plank · 按住 W / ↑ 量身高 · 4.4 个墓碑"
   },
   "speaker.morta": {
     "en": "Aunt Morta",
@@ -603,6 +603,30 @@
     "en": "Enter / Space ▶",
     "zh": "回车／空格 ▶"
   },
+  "tut.hint.continue": {
+    "en": "(press Enter / Space ▶)",
+    "zh": "（按 回车／空格 继续 ▶）"
+  },
+  "tut.hint.left": {
+    "en": "(press ← or A)",
+    "zh": "（按 ← 或 A）"
+  },
+  "tut.hint.right": {
+    "en": "(press → or D)",
+    "zh": "（按 → 或 D）"
+  },
+  "tut.hint.up": {
+    "en": "(press ↑ or W)",
+    "zh": "（按 ↑ 或 W）"
+  },
+  "tut.hint.any_dir": {
+    "en": "(press ← A / ↑ W / → D)",
+    "zh": "（按 ← A／↑ W／→ D）"
+  },
+  "tut.hint.wait": {
+    "en": "(just watch…)",
+    "zh": "（请稍候观看…）"
+  },
   "tut.done": {
     "en": "Tutorial complete. The real request starts after the countdown.",
     "zh": "教程完成。倒计时后正式开始委托。"
@@ -636,8 +660,8 @@
     "zh": "刚好 5 根肋骨"
   },
   "request.l3": {
-    "en": "170–180 cm",
-    "zh": "170–180 厘米"
+    "en": "4.4 tombstones",
+    "zh": "4.4 个墓碑"
   },
   "ind.fewer": {
     "en": "<{0}",
@@ -786,5 +810,25 @@
   "effect.maggie.3": {
     "en": "Prevents Chaos from happening three times",
     "zh": "阻止混乱发生三次"
+  },
+  "speaker.s1": {
+    "en": "Candidate",
+    "zh": "候选人"
+  },
+  "speaker.s2": {
+    "en": "Candidate",
+    "zh": "候选人"
+  },
+  "speaker.s3": {
+    "en": "Candidate",
+    "zh": "候选人"
+  },
+  "goal.l3": {
+    "en": "4.4 tombstones",
+    "zh": "4.4 个墓碑"
+  },
+  "tut.postcard_continue": {
+    "en": "Enter / Space ▶",
+    "zh": "Enter / 空格 ▶"
   }
 }

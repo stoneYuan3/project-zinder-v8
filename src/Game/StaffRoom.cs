@@ -128,6 +128,22 @@ public partial class StaffRoom : Control
     {
         _highlight = who;
         if (Visible) Build();
+        if (_dialogueMode) _frames.Visible = who != null;   // the lesson shows the portrait row (never over the face)
+    }
+
+    private bool _dialogueMode;
+
+    /// <summary>v8.4: while recruit dialogue plays, only the staff-room background shows: the staff art, desk, folder,
+    /// frames and controls are hidden so the speaker (drawn by the dialogue) never appears twice.</summary>
+    public void SetDialogueMode(bool on)
+    {
+        _dialogueMode = on;
+        _scene.Visible = !on;
+        _frames.Visible = !on || _highlight != null;
+        _back.Visible = !on && _interactive;
+        _flesh.Visible = !on;
+        _arrowL.Visible = _arrowR.Visible = false;
+        if (!on && Visible) Build();
     }
 
     /// <summary>Shows the room until Back. Starts on <paramref name="start"/> (or the first unlocked member).</summary>

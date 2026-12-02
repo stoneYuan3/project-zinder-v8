@@ -17,7 +17,11 @@ public partial class DialogBoxView : Control
     public float K { get; }
     public Action? OnAdvanceClick;
     public bool PlayerSpeaking { get; private set; }
-    private readonly Label _name, _text;
+    private readonly Label _name;
+    private readonly RichTextLabel _text;
+    private string _line = "", _hint = "";
+    private Color _ink = UiKit.Ink;
+    static readonly Color HintColor = new(0.83f, 0.93f, 0.2f);
     private readonly Painter _hand;
     private bool _handHover;
     private Texture2D? _tex;
@@ -38,8 +42,12 @@ public partial class DialogBoxView : Control
         UiKit.Place(_name, nameR.Position.X, nameR.Position.Y, nameR.Size.X, nameR.Size.Y);
         AddChild(_name);
         var textR = In(270, 228, 900, 165);
-        _text = UiKit.Wrapped("", (int)(36 * k), UiKit.Ink);
-        _text.VerticalAlignment = VerticalAlignment.Top;
+        // RichText so a key hint can follow the last word of the line in its own colour (v8.5)
+        _text = new RichTextLabel { BbcodeEnabled = true, ScrollActive = false, MouseFilter = MouseFilterEnum.Ignore };
+        _text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _text.AddThemeFontSizeOverride("normal_font_size", (int)(36 * k));
+        _text.AddThemeFontSizeOverride("bold_font_size", (int)(36 * k));
+        _text.AddThemeFontOverride("bold_font", G.Theme.GetFont("bold", "Fonts"));
         UiKit.Place(_text, textR.Position.X, textR.Position.Y, textR.Size.X, textR.Size.Y);
         AddChild(_text);
 
@@ -76,10 +84,28 @@ public partial class DialogBoxView : Control
         _name.Text = name;
         _name.Visible = name != "";
         PlayerSpeaking = speaker == "player" && !action;
-        _text.Text = text;
-        _text.AddThemeColorOverride("font_color", action ? UiKit.InkDim : UiKit.Ink);
+        _line = text;
+        _hint = "";
+        _ink = action ? UiKit.InkDim : UiKit.Ink;
         _text.HorizontalAlignment = action ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        Render();
         QueueRedraw();
+    }
+
+    /// <summary>What the player should do now (press Enter, a direction key, or wait), shown right after the line.</summary>
+    public void SetHint(string? hint)
+    {
+        _hint = hint ?? "";
+        Render();
+    }
+
+    static string Esc(string s) => s.Replace("[", "[lb]");
+
+    private void Render()
+    {
+        string body = "[color=#" + _ink.ToHtml(false) + "]" + Esc(_line) + "[/color]";
+        if (_hint != "") body += "  [color=#" + HintColor.ToHtml(false) + "][b]" + Esc(_hint) + "[/b][/color]";
+        _text.Text = body;
     }
 
     /// <summary>Tutorial heading (no story speaker): the name tab shows this text instead.</summary>

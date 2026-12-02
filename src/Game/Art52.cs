@@ -48,14 +48,23 @@ public static class V52
 
     // ------------------------------------------------------------------ L1: full-body candidates cropped to the face
 
-    /// <summary>Painted sockets per L1 candidate (source px of assets/v52/l1/cand_N.png): centre, half-width,
-    /// half-height. Slot 0 upper-left, 1 upper-right, 2 lower-left, 3 lower-right, 4 chin. Measured by scanning the
-    /// white socket blobs.</summary>
+    /// <summary>Painted eye sockets per L1 candidate (source px of assets/v52/l1/cand_N.png): centre, half-width,
+    /// half-height. Slot 0 upper-left, 1 upper-right, 2 lower-left, 3 lower-right. Only these 4 face sockets are eye
+    /// positions (v8.4): the white oval under the mouth is NOT a socket.</summary>
     static readonly (Vector2 c, float rx, float ry)[][] Sockets =
     {
-        new[] { (new Vector2(352, 224), 32f, 11f), (new Vector2(462, 221), 35f, 11f), (new Vector2(350, 284), 25f, 9f), (new Vector2(464, 282), 29f, 10f), (new Vector2(409, 364), 22f, 8f) },
-        new[] { (new Vector2(393, 173), 35f, 13f), (new Vector2(517, 169), 39f, 13f), (new Vector2(392, 242), 28f, 11f), (new Vector2(522, 237), 32f, 12f), (new Vector2(463, 330), 25f, 9f) },
-        new[] { (new Vector2(335, 222), 34f, 12f), (new Vector2(457, 215), 37f, 12f), (new Vector2(336, 291), 24f, 11f), (new Vector2(462, 284), 29f, 12f), (new Vector2(403, 371), 20f, 9f) },
+        new[] { (new Vector2(352, 224), 32f, 11f), (new Vector2(462, 221), 35f, 11f), (new Vector2(350, 284), 25f, 9f), (new Vector2(464, 282), 29f, 10f) },
+        new[] { (new Vector2(393, 173), 35f, 13f), (new Vector2(517, 169), 39f, 13f), (new Vector2(392, 242), 28f, 11f), (new Vector2(522, 237), 32f, 12f) },
+        new[] { (new Vector2(335, 222), 34f, 12f), (new Vector2(457, 215), 37f, 12f), (new Vector2(336, 291), 24f, 11f), (new Vector2(462, 284), 29f, 12f) },
+    };
+
+    /// <summary>The white oval under the mouth (looks like an eye socket). Painted over with the candidate's skin
+    /// colour until the art is replaced; the mouth above it is left alone.</summary>
+    static readonly (Vector2 c, float rx, float ry, Color skin)[] ChinOval =
+    {
+        (new Vector2(409, 364), 22f, 8f, Color.Color8(187, 162, 173)),
+        (new Vector2(463, 330), 25f, 9f, Color.Color8(158, 179, 169)),
+        (new Vector2(403, 371), 20f, 9f, Color.Color8(168, 170, 134)),
     };
 
     const float FaceCropW = 470f;
@@ -74,7 +83,7 @@ public static class V52
     {
         var crop = FaceCrop(look);
         float k = Art.CardSize.X / crop.Size.X;
-        var s = Sockets[look][Math.Clamp(slot, 0, 4)];
+        var s = Sockets[look][Math.Clamp(slot, 0, Sockets[look].Length - 1)];
         return ((s.c - crop.Position) * k, s.rx * k, s.ry * k);
     }
 
@@ -84,7 +93,12 @@ public static class V52
         if (tex == null) return;
         ci.DrawSetTransformMatrix(xf);
         ci.DrawRect(new Rect2(Vector2.Zero, Art.CardSize), new Color(0.86f, 0.84f, 0.9f));
-        DrawCropped(ci, tex, FaceCrop(look), new Rect2(Vector2.Zero, Art.CardSize));
+        var crop = FaceCrop(look);
+        DrawCropped(ci, tex, crop, new Rect2(Vector2.Zero, Art.CardSize));
+        // cover the chin oval (incl. its outline) so it can never read as an eye
+        float k = Art.CardSize.X / crop.Size.X;
+        var o = ChinOval[look];
+        ci.DrawColoredPolygon(Art.Ellipse((o.c - crop.Position) * k, (o.rx + 5) * k, (o.ry + 5) * k, 24), o.skin);
         ci.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
@@ -252,6 +266,7 @@ public static class V52
 
     public static Texture2D? Prop(string id) => id switch
     {
+        "bouquet" => Tex("prop/bouquet.png"),
         "handkerchief" => Tex("prop/handkerchief.png"),
         "photo" => Tex("prop/family_photo.png"),
         "xylophone" => Tex("prop/xylophone.png"),

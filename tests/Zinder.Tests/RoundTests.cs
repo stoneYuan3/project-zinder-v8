@@ -40,7 +40,7 @@ public static class T
         var c = Ready(s);
         if (!s.Level.Measures) return s.Submit(WrongDir(c.CorrectDir));
         s.BeginMeasure();
-        s.Tick(2.5);                       // marker pinned at the top (210 cm): above every zone
+        s.Tick(2.5);                       // marker pinned at the top (220 cm): above every zone
         return s.ReleaseMeasure();
     }
 
@@ -281,16 +281,16 @@ public class AnswerWindowTests
 public class MeasureTests
 {
     [Fact]
-    public void Sweep_starts_at_the_feet_runs_at_100_and_clamps_at_210()
+    public void Sweep_starts_at_the_feet_runs_at_120_and_clamps_at_220()
     {
         var s = T.Session(3);
         T.Ready(s);
         s.BeginMeasure();
         Assert.Equal(0, s.MarkerCm, 3);
         s.Tick(1.0);
-        Assert.Equal(100, s.MarkerCm, 3);
+        Assert.Equal(120, s.MarkerCm, 3);
         s.Tick(1.5);
-        Assert.Equal(210, s.MarkerCm, 3);
+        Assert.Equal(220, s.MarkerCm, 3);
     }
 
     [Fact]
@@ -307,13 +307,13 @@ public class MeasureTests
     }
 
     [Fact]
-    public void Zone_is_true_height_plus_minus_8_inclusive()
+    public void Zone_is_true_height_plus_minus_10_inclusive()
     {
         var l = Levels.Get(3);
-        Assert.True(HeightRules.Judge(l, 175, 167).Correct);
-        Assert.True(HeightRules.Judge(l, 175, 183).Correct);
-        Assert.False(HeightRules.Judge(l, 175, 166.9).Correct);
-        Assert.False(HeightRules.Judge(l, 175, 183.1).Correct);
+        Assert.True(HeightRules.Judge(l, 175, 165).Correct);
+        Assert.True(HeightRules.Judge(l, 175, 185).Correct);
+        Assert.False(HeightRules.Judge(l, 175, 164.9).Correct);
+        Assert.False(HeightRules.Judge(l, 175, 185.1).Correct);
         Assert.True(HeightRules.Judge(l, 155, 150).Correct);         // the zone follows the candidate, not the client
         Assert.Equal(SwipeDir.Left, HeightRules.Judge(l, 165, 0).FiledDir);
         Assert.Equal(SwipeDir.Up, HeightRules.Judge(l, 175, 0).FiledDir);
@@ -334,7 +334,7 @@ public class MeasureTests
     }
 
     [Fact]
-    public void Rush_order_speeds_the_sweep_to_130()
+    public void Rush_order_speeds_the_sweep_to_156()
     {
         var s = T.Session(3);
         for (int i = 0; i < 3; i++) T.Wrong(s);
@@ -342,7 +342,7 @@ public class MeasureTests
         T.Ready(s);
         s.BeginMeasure();
         s.Tick(0.5);
-        Assert.Equal(65, s.MarkerCm, 3);
+        Assert.Equal(78, s.MarkerCm, 3);
     }
 
     [Fact]
@@ -470,6 +470,40 @@ public class ArchiveTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Partner_comes_first_returns_after_timeout_then_random(int level)
+    {
+        var s = T.Session(level);
+        T.Corrects(s, s.StreakTarget);
+        Assert.True(s.ArchiveCard!.Partner);                  // the first Undead Soulmate Time is S1 / S2 / S3
+        s.OpenArchiveInput();
+        s.Tick(s.ArchiveDuration + 0.01);                     // timeout: not archived
+        Assert.False(s.PartnerArchived);
+        T.Corrects(s, s.StreakTarget);
+        Assert.True(s.ArchiveCard!.Partner);                  // the same partner again
+        T.ArchiveNow(s);
+        Assert.True(s.PartnerArchived);
+        Assert.Equal(1, s.ArchivedCount);
+        T.Corrects(s, s.StreakTarget);
+        Assert.False(s.ArchiveCard!.Partner);                 // random from now on, always valid
+        Assert.Equal(Answer.Equal, s.ArchiveCard.Answer);
+        Assert.False(T.Session(level).PartnerArchived);       // a new run (retry / replay) resets it
+    }
+
+    [Fact]
+    public void No_clear_without_the_partner()
+    {
+        var s = T.Session(1);
+        Assert.False(s.PartnerArchived);
+        for (int k = 0; k < s.Level.ArchiveGoal; k++) { T.Corrects(s, s.StreakTarget); T.ArchiveNow(s); }
+        Assert.True(s.PartnerArchived);                      // the first archive is always the partner
+        Assert.Equal(RoundPhase.Won, s.Phase);
+        Assert.True(s.ArchivedCards[0].Partner);
+    }
+
     [Fact]
     public void Archive_candidates_vary_within_a_run()
     {
@@ -484,7 +518,7 @@ public class ArchiveTests
     [Fact]
     public void Timers_and_quotas_match_gdd()
     {
-        Assert.Equal(new double[] { 120, 150, 180 }, Levels.All.Select(l => l.MainSeconds));
+        Assert.Equal(new double[] { 80, 100, 120 }, Levels.All.Select(l => l.MainSeconds));   // v8.4: a third shorter
         Assert.Equal(new[] { 3, 3, 4 }, Levels.All.Select(l => l.ArchiveGoal));
         Assert.All(Levels.All, l => Assert.Equal(3.0, l.AnswerWindowSeconds));
     }
