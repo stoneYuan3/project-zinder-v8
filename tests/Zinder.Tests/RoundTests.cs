@@ -283,11 +283,11 @@ public class MeasureTests
     {
         GameConfig.ResetDefaults();
         var l = Levels.ForPlay(3);
-        Assert.Equal(55, l.MarkerSpeedCmPerSec);
-        Assert.Equal(63, l.MarkerSpeedCmPerSec * l.ChaosMarkerMultiplier, 0);
+        Assert.Equal(130, l.MarkerSpeedCmPerSec);
+        Assert.Equal(195, l.MarkerSpeedCmPerSec * l.ChaosMarkerMultiplier, 6);
         Assert.Equal(4, l.ChaosSeconds);
         Assert.Equal(35, l.TutorialSlowCmPerSec);
-        Assert.Equal(55, l.TutorialFullCmPerSec);
+        Assert.Equal(80, l.TutorialFullCmPerSec);
         Assert.Equal((0, 220), (l.MarkerMinCm, l.MarkerMaxCm));
         Assert.Equal((30.0, 90.0), (l.StartOffsetMinCm, l.StartOffsetMaxCm));
         Assert.Equal(new[] { 16, 18, 20, 22, 24 }, l.ZoneHeightsCm);
@@ -326,7 +326,7 @@ public class MeasureTests
     }
 
     [Fact]
-    public void Line_moves_at_55_and_bounces_off_0_and_220()
+    public void Line_moves_at_130_and_bounces_off_0_and_220()
     {
         Assert.Equal((210.0, 1), HeightRules.Advance(100, 1, 110, 0, 220));
         Assert.Equal((200.0, -1), HeightRules.Advance(100, 1, 140, 0, 220));    // 120 up to the top, 20 back down
@@ -338,7 +338,7 @@ public class MeasureTests
         double start = s.MarkerCm;
         Assert.Equal(c.MarkerStartCm, start, 6);
         s.Tick(0.2);
-        Assert.Equal(start + c.MarkerStartDir * 11, s.MarkerCm, 6);               // 55 cm/s, toward the zone
+        Assert.Equal(start + c.MarkerStartDir * 26, s.MarkerCm, 6);               // 130 cm/s, toward the zone
     }
 
     [Fact]
@@ -418,7 +418,7 @@ public class MeasureTests
     }
 
     [Fact]
-    public void Rush_order_is_about_63()
+    public void Rush_order_is_195()
     {
         var s = T.Session(3);
         for (int i = 0; i < 3; i++) T.Wrong(s);
@@ -426,7 +426,7 @@ public class MeasureTests
         var c = T.Ready(s);
         double start = s.MarkerCm;
         s.Tick(0.2);
-        Assert.Equal(63.25 * 0.2, Math.Abs(s.MarkerCm - start), 6);
+        Assert.Equal(195 * 0.2, Math.Abs(s.MarkerCm - start), 6);
     }
 
     [Fact]
@@ -602,7 +602,7 @@ public class ArchiveTests
     [Fact]
     public void Timers_and_quotas_match_gdd()
     {
-        Assert.Equal(new double[] { 80, 100, 120 }, Levels.All.Select(l => l.MainSeconds));   // v8.4: a third shorter
+        Assert.Equal(new double[] { 80, 55, 90 }, Levels.All.Select(l => l.MainSeconds));   // v8.6
         Assert.Equal(new[] { 3, 3, 4 }, Levels.All.Select(l => l.ArchiveGoal));
         Assert.All(Levels.All, l => Assert.Equal(3.0, l.AnswerWindowSeconds));
     }

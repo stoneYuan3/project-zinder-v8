@@ -42,7 +42,7 @@ The art batch `#doc/asset-1201/assets` is imported into `assets/v52/<area>/`.
 
 ## UI chrome (`assets/v52/ui`)
 - **Buttons:** `button` / `button_hover` are every button in the theme (9-sliced tape; hover = blue / lime).
-- **Dialogue:** `dialog_box` is the dialog panel with the name tab; `hand` is the continue arrow.
+- **Dialogue:** `dialog_box` is the dialog panel with the name tab; `dialog_box_player` (v8.6, from Drive `dialog box2.png` 3382×1902: alpha bounds 293,406 2825×1016 scaled to 1312×472 at 2,4 on a 1318×480 canvas, matching `dialog_box`) is shown while the player speaks; `hand` is the continue arrow.
 - **Prop display:** `note` is the prop display frame.
 - **Folders:** `folder` is the request folders and the staff upgrade panel; `folder_special` is Morta's 4th folder. Labels and stamps are drawn by the UI.
 - **Staff room:** `polaroid` is the five portrait frames. A locked portrait is converted to greyscale in code.

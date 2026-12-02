@@ -322,7 +322,7 @@ public static class Tutorials
         G.Sfx.Play(SfxEvent.StreakReset);
         await v.TutWaitContinue();
 
-        // 6. Morta and the player, then one full-speed try (55 cm/s) with no hints: 185 cm in a tall hat
+        // 6. Morta and the player, then one full-speed try (80 cm/s) with no hints: 185 cm in a tall hat
         v.TutSayLine("TUT308");
         await v.TutWaitContinue();
         v.TutSayLine("TUT309");

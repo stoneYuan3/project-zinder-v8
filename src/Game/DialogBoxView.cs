@@ -5,14 +5,13 @@ namespace Zinder.Game;
 /// <summary>
 /// The story dialog box (assets/v52/ui/dialog_box.png, 1318 x 480 source px) with the name tab, the line text and the
 /// hand continue arrow, at scale <see cref="K"/>. Shared by story dialogue and the tutorials so both look the same.
-/// The name tab is tinted when the player speaks; the hand wiggles on hover and advances on click.
+/// v8.6: when the player speaks the whole box swaps to the player art (ui/dialog_box_player.png, same size and layout,
+/// only the colours differ); nothing is tinted in code. The hand wiggles on hover and advances on click.
 /// </summary>
 public partial class DialogBoxView : Control
 {
     static GameRoot G => GameRoot.I;
     public static readonly Vector2 ArtSize = new(1318, 480);
-    static readonly Rect2 TabSrc = new(258, 62, 345, 128);
-    static readonly Color PlayerTint = new(0.55f, 0.85f, 2.1f);
 
     public float K { get; }
     public Action? OnAdvanceClick;
@@ -24,7 +23,7 @@ public partial class DialogBoxView : Control
     static Color HintColor => UiKit.Highlight;
     private readonly Painter _hand;
     private bool _handHover;
-    private Texture2D? _tex;
+    private Texture2D? _tex, _texPlayer;
 
     Rect2 In(float x, float y, float w, float h) => new(new Vector2(x, y) * K, new Vector2(w, h) * K);
 
@@ -34,6 +33,7 @@ public partial class DialogBoxView : Control
         Size = ArtSize * k;
         MouseFilter = MouseFilterEnum.Ignore;
         _tex = V52.Tex("ui/dialog_box.png");
+        _texPlayer = V52.Tex("ui/dialog_box_player.png");
 
         var nameR = In(262, 80, 320, 100);
         _name = UiKit.Label("", (int)(38 * k), Colors.White, HorizontalAlignment.Center, bold: true);
@@ -77,7 +77,7 @@ public partial class DialogBoxView : Control
 
     public bool ShowHand { get => _hand.Visible; set => _hand.Visible = value; }
 
-    /// <summary>Shows a line. <paramref name="speaker"/> "" = no name tab text; "player" tints the tab.</summary>
+    /// <summary>Shows a line. <paramref name="speaker"/> "" = no name tab text; "player" swaps to the player box art.</summary>
     public void Set(string speaker, string text, bool action = false)
     {
         string name = action || speaker == "" ? "" : G.T("speaker." + speaker);
@@ -137,7 +137,6 @@ public partial class DialogBoxView : Control
             Art.Fill(this, Art.RoundRect(0, 60 * K, Size.X, Size.Y, 24), new Color(UiKit.Panel, 0.97f), UiKit.Frame, 3);
             return;
         }
-        DrawTextureRect(_tex, new Rect2(Vector2.Zero, Size), false);
-        if (PlayerSpeaking) DrawTextureRectRegion(_tex, new Rect2(TabSrc.Position * K, TabSrc.Size * K), TabSrc, PlayerTint);
+        DrawTextureRect(PlayerSpeaking && _texPlayer != null ? _texPlayer : _tex, new Rect2(Vector2.Zero, Size), false);
     }
 }

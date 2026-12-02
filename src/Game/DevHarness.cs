@@ -363,7 +363,7 @@ public partial class DevHarness : Node
         await PassObjective();
         Check("L3: round starts", await WaitRound());
         await Snap("30_l3_play");
-        Check("L3: line bounces 0-220 at 55 cm/s, zones 16-24 cm, timer 120 s", S!.Level.MarkerMinCm == 0 && S.Level.MarkerMaxCm == 220 && S.Level.MarkerSpeedCmPerSec == 55 && S.Level.ZoneHeightsCm.SequenceEqual(new[] { 16, 18, 20, 22, 24 }) && S.Level.MainSeconds == 120);
+        Check("L3: line bounces 0-220 at 130 cm/s, zones 16-24 cm, timer 90 s", S!.Level.MarkerMinCm == 0 && S.Level.MarkerMaxCm == 220 && S.Level.MarkerSpeedCmPerSec == 130 && S.Level.ZoneHeightsCm.SequenceEqual(new[] { 16, 18, 20, 22, 24 }) && S.Level.MainSeconds == 90);
         await WaitReady();
         var c0 = S.CurrentCard!;
         var (zlo, zhi) = HeightRules.Zone(c0.HeightCm, c0.ZoneCm);
@@ -382,7 +382,7 @@ public partial class DevHarness : Node
         await Wrong();
         await Wrong();
         Check("L3: mismeasures are errors (Chaos)", S.Mismeasures >= 3 && S.ChaosTriggers >= 1, $"mis {S.Mismeasures} chaos {S.Chaos}");
-        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order about 63 cm/s", Math.Abs(S.MarkerSpeed - 63) < 0.5, $"{S.MarkerSpeed}");
+        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order about 195 cm/s", Math.Abs(S.MarkerSpeed - 195) < 0.5, $"{S.MarkerSpeed}");
         await Snap("33_l3_rush_order");
         // natural failure: let the clock run out fast
         Engine.TimeScale = 25;

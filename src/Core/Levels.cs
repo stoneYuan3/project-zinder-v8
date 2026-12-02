@@ -78,14 +78,14 @@ public sealed record LevelDef
     // MarkerMaxCm; one W / ↑ press judges it. It starts StartOffset cm away from the zone, moving toward it.
     public int MarkerMinCm { get; init; } = 0;
     public int MarkerMaxCm { get; init; } = 220;
-    public double MarkerSpeedCmPerSec { get; init; } = 55.0;
+    public double MarkerSpeedCmPerSec { get; init; } = 80.0;
     public double StartOffsetMinCm { get; init; } = 30;
     public double StartOffsetMaxCm { get; init; } = 90;
     /// <summary>The glowing zone's height, centred on the skull top: one value per card, picked at random.</summary>
     public int[] ZoneHeightsCm { get; init; } = { 20 };
     public int TutorialZoneHeightCm { get; init; } = 20;
     public double TutorialSlowCmPerSec { get; init; } = 35;
-    public double TutorialFullCmPerSec { get; init; } = 55;
+    public double TutorialFullCmPerSec { get; init; } = 80;
     /// <summary>Tombstones from the ground (each one a 40 cm unit of the height scale).</summary>
     public int TombstoneCount { get; init; } = 5;
     public int TombstoneCm { get; init; } = 40;
@@ -146,7 +146,7 @@ public static class Levels
         {
             Number = 2, NarrativeId = "NAR_CALLA", ClientId = "calla", StoryPartnerId = "s2",
             Mechanic = Mechanic.CountClassify,
-            MainSeconds = 100, ArchiveGoal = 3,
+            MainSeconds = 55, ArchiveGoal = 3,     // v8.6: 100 -> 55 s
             Chaos = ChaosEffect.BloodSplatter, ChaosSeconds = 4,
             Target = ItemKind.Rib, TargetCount = 5,
             LookIds = new[] { 0 },                                         // assets/v52/l2/xray_{count}.png
@@ -157,13 +157,13 @@ public static class Levels
         {
             Number = 3, NarrativeId = "NAR_MORTIMER", ClientId = "mortimer", StoryPartnerId = "s3",
             Mechanic = Mechanic.RangeMeasure,
-            MainSeconds = 120, ArchiveGoal = 4,
-            Chaos = ChaosEffect.RushOrder, ChaosSeconds = 4, ChaosMarkerMultiplier = 1.15,   // 55 -> ~63 cm/s
+            MainSeconds = 90, ArchiveGoal = 4,     // v8.6: 120 -> 90 s
+            Chaos = ChaosEffect.RushOrder, ChaosSeconds = 4, ChaosMarkerMultiplier = 1.5,    // 130 -> 195 cm/s (v8.6)
             RangeMin = 170, RangeMax = 180, BandEdgesCm = new[] { 150, 160, 170, 180, 190, 200 }, BandBufferCm = 2,
-            MarkerMinCm = 0, MarkerMaxCm = 220, MarkerSpeedCmPerSec = 55,
+            MarkerMinCm = 0, MarkerMaxCm = 220, MarkerSpeedCmPerSec = 130,
             StartOffsetMinCm = 30, StartOffsetMaxCm = 90,
             ZoneHeightsCm = new[] { 16, 18, 20, 22, 24 }, TutorialZoneHeightCm = 20,
-            TutorialSlowCmPerSec = 35, TutorialFullCmPerSec = 55,
+            TutorialSlowCmPerSec = 35, TutorialFullCmPerSec = 80,
             LookIds = new[] { 0, 1, 2, 3, 4, 5 },                          // assets/v52/l3/cand_{look+1}.png
         },
     };

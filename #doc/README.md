@@ -1,4 +1,10 @@
-# ZINDER: Still Dying to Meet You (v8.5)
+# ZINDER: Still Dying to Meet You (v8.6)
+
+**v8.6 implements `v8.6-doc/ZINDER_for_programmer_2026-12-02/ZINDER_programmer_prompt_2026-12-02b.md`** (CSV and props unchanged from v8.5).
+- **L3 speed:** 130 cm/s (Rush Order ×1.5 = 195, 4 s); tutorial slow 35 / full 80 (user changed normal play from the doc's 80 to 130). Overrides the 55 / 63 below.
+- **Timers:** L1 80 s, L2 55 s, L3 90 s (archive goals 3 / 3 / 4 unchanged).
+- **Player dialog box:** when the player speaks, the whole box swaps to `assets/v52/ui/dialog_box_player.png` (from Drive `dialog box2.png`, cropped / scaled to the same 1318×480 frame as `dialog_box.png`). The code tint on the name tab is gone.
+
 
 **v8.5 implements `v8.5-doc/ZINDER_programmer_prompt_2026-12-02.md` + `ZINDER_dialogue_2026-12-02.csv`** (A–I).
 - **L3 measuring (replaces the v8.4 sweep below):** the line moves on its own at 55 cm/s (Rush Order ×1.15 ≈ 63), starting 30–90 cm from the zone and heading for it, and bounces off 0 / 220. One W / ↑ press judges by position (edges inclusive); first press only; 3 s timeout. Zone height per card: 16 / 18 / 20 / 22 / 24 cm (tutorial 20). Tutorial 35 / 55 cm/s. All in the L3 `LevelDef`. Each card logs start, direction, zone, press height and result.
@@ -11,7 +17,7 @@
 
 **Rules**
 - **L1:** only the 4 face sockets count; the white oval under the mouth is painted over with skin colour.
-- **Timers:** 80 / 100 / 120 s.
+- **Timers:** 80 / 100 / 120 s (v8.6: 80 / 55 / 90).
 - **S1 / S2 / S3:** the first Undead Soulmate of every run is the level's S1 / S2 / S3, until it is archived. Clearing requires it.
 - **L3:** sweep at 120 cm/s (Rush Order 156) from 0 to 220, zone ±10 cm. The 5 tombstones are back (background only). The goal reads "4.4 tombstones".
 
