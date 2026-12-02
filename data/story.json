@@ -201,13 +201,13 @@
   ],
 
   "l3_tut": [
-    { "id": "TUT301", "speaker": "edgar", "mood": "excited", "en": "Forget the arrow keys. No counting, no sorting. This time, we measure.", "zh": "方向键先忘掉。不数数，不分类。这次，我们量身高。" },
-    { "id": "TUT302", "speaker": "edgar", "en": "Each tombstone is forty centimetres; five make two metres. Each thin line is ten. The glowing band is what Mortimer wants.", "zh": "一块墓碑四十厘米，五块正好两米。细线一格是十厘米。发光的那一段，是 Mortimer 想要的。" },
+    { "id": "TUT301", "speaker": "edgar", "mood": "excited", "en": "Forget left and right. No counting, no sorting. This time, we measure.", "zh": "左右键先忘掉。不数数，不分类。这次，我们量身高。" },
+    { "id": "TUT302", "speaker": "edgar", "en": "See the glowing zone? It sits at this one's skull. Every corpse gets their own.", "zh": "看到那段发光的区间了吗？它在这位的头骨顶。每具尸体都有自己的区间。" },
     { "id": "TUT303", "speaker": "player", "en": "So I always stop in the glowing band?", "zh": "那我每次都停在发光的那一段？" },
-    { "id": "TUT304", "speaker": "edgar", "en": "Only if they really are that tall. We measure the corpse, not the wish list.", "zh": "他们真有那么高才行。量的是尸体，不是愿望清单。" },
-    { "id": "TUT305", "speaker": "edgar", "en": "Hold Space and the marker rises. Let go at the top of the skull. Watch the skull, not the hair.", "zh": "按住空格，指示器就往上升。升到头骨顶就松手。看头骨，别看头发。" },
+    { "id": "TUT304", "speaker": "edgar", "en": "It moves with every corpse. We measure the corpse, not the wish list.", "zh": "它跟着每具尸体走。量的是尸体，不是愿望清单。" },
+    { "id": "TUT305", "speaker": "edgar", "en": "Hold W or Up and the line rises from their feet. Let go inside the zone. Watch the skull, not the hair.", "zh": "按住 W 或 ↑，线就从脚下往上升。在区间里松手。看头骨，别看头发。" },
     { "id": "TUT306", "speaker": "edgar", "en": "Measure right and I'll file the card for you. Keep the streak going and a Soulmate shows up. Then mash Space, same as before.", "zh": "量对了，这张我来分类。继续连着答对，就会出现真命天尸。然后和之前一样，狂按空格。" },
-    { "id": "TUT306A", "speaker": "edgar", "en": "This one is short. Stop at their band, not the glowing one.", "zh": "这位偏矮。停在他们的档位，不是发光的那一段。" },
+    { "id": "TUT306A", "speaker": "edgar", "en": "This one is short. The zone went down with them.", "zh": "这位偏矮。区间也跟着降下来了。" },
     { "id": "TUT307", "speaker": "edgar", "en": "Measured wrong? I stamp it, and the streak starts over.", "zh": "量错了？我盖个章，连续答对从头算起。" },
     { "id": "TUT308", "speaker": "morta", "en": "Last request. Finish it and the sign is yours.", "zh": "最后一个委托。完成它，招牌就归你。" },
     { "id": "TUT309", "speaker": "player", "en": "This time I've got help.", "zh": "这次我有帮手了。" }

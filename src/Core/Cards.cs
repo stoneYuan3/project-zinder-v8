@@ -54,13 +54,12 @@ public sealed class CardSpec
     public static CardSpec Counting(LevelDef level, int serial, int lookId, int count, bool easy, Random rng) =>
         new() { Serial = serial, Level = level, LookId = lookId, Items = CardLayout.Build(level, count, easy, rng) };
 
-    /// <summary>A height card inside band <paramref name="band"/>; later cards may carry one hat / tall hair.</summary>
+    /// <summary>A height card inside band <paramref name="band"/> (no head decoration: hats were removed in v8.3).</summary>
     public static CardSpec Height(LevelDef level, int serial, int lookId, int band, bool easy, Random rng)
     {
         var (min, max) = level.BandHeights(band, centered: easy);
         int h = rng.Next(min, max + 1);
         var items = new List<ItemPlacement>();
-        if (!easy && rng.Next(3) == 0) items.Add(new ItemPlacement(ItemKind.Hat, rng.Next(2), 0, false));
         return new CardSpec { Serial = serial, Level = level, LookId = lookId, HeightCm = h, Items = items };
     }
 }

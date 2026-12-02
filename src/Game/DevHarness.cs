@@ -178,10 +178,10 @@ public partial class DevHarness : Node
         if (!await WaitReady()) { Log("card never ready"); return; }
         var c = S!.CurrentCard!;
         if (!c.Measures) { await Tap(KeyFor(c.CorrectDir, wasd)); return; }
-        KeyEv(Key.Space);
+        KeyEv(Key.Up);
         await Until(() => S == null || S.Measuring, 2);
-        await Until(() => S == null || !S.Measuring || S.MarkerCm >= c.HeightCm - 0.5, 5);
-        KeyEv(Key.Space, pressed: false);
+        await Until(() => S == null || !S.Measuring || S.MarkerCm >= c.HeightCm - 2, 5);
+        KeyEv(Key.Up, pressed: false);
         await Frames(2);
     }
 
@@ -190,10 +190,10 @@ public partial class DevHarness : Node
         if (!await WaitReady()) return;
         var c = S!.CurrentCard!;
         if (!c.Measures) { await Tap(KeyFor(WrongOf(c.CorrectDir))); return; }
-        KeyEv(Key.Space);
+        KeyEv(Key.Up);
         await Until(() => S == null || S.Measuring, 2);
-        await Until(() => S == null || !S.Measuring || S.MarkerCm >= c.HeightCm + 12 || S.MarkerCm >= 209, 5);
-        KeyEv(Key.Space, pressed: false);
+        await Until(() => S == null || !S.Measuring || S.MarkerCm >= 209, 5);
+        KeyEv(Key.Up, pressed: false);
         await Frames(2);
     }
 
@@ -365,35 +365,36 @@ public partial class DevHarness : Node
         await PassObjective();
         Check("L3: round starts", await WaitRound());
         await Snap("30_l3_play");
-        Check("L3: 30 cm/s marker, bands 150..200 by 10", S!.Level.MarkerSpeedCmPerSec == 30 && S.Level.BandEdgesCm.SequenceEqual(new[] { 150, 160, 170, 180, 190, 200 }));
+        Check("L3: sweep from the feet at 100 cm/s, zone ±8", S!.Level.MarkerStartCm == 0 && S.Level.MarkerSpeedCmPerSec == 100 && S.Level.ZoneHalfCm == 8);
         await Tap(Key.Left);
-        await Tap(Key.Up);
-        Check("L3: arrow keys do nothing", S.Correct + S.Wrong == 0);
+        await Tap(Key.Right);
+        await Tap(Key.Space);
+        Check("L3: left / right / space do nothing", S.Correct + S.Wrong == 0);
         await WaitReady();
-        KeyEv(Key.Space);
+        KeyEv(Key.Up);
         await Sec(0.05);
-        KeyEv(Key.Space, pressed: false);
+        KeyEv(Key.Up, pressed: false);
         await Frames(2);
         Check("L3: a tap shorter than 0.1 s is ignored", S.Correct + S.Wrong == 0 && S.CurrentCard != null);
         await Correct();
-        Check("L3: release in their band = correct, auto-filed", S.Correct == 1 && S.LastMeasurement is { Correct: true });
+        Check("L3: release in their zone = correct, auto-filed", S.Correct == 1 && S.LastMeasurement is { Correct: true });
         await WaitReady();
-        KeyEv(Key.Space);
+        KeyEv(Key.Up);
         await Sec(0.9);
         await Snap("31_l3_measuring");
-        KeyEv(Key.Space, pressed: false);
+        KeyEv(Key.Up, pressed: false);
         await Frames(2);
         if (S.LastMeasurement is { Correct: false }) await Snap("32_l3_mismeasured");
         await WaitReady();
-        KeyEv(Key.Space);
+        KeyEv(Key.Up);
         await Until(() => S.MarkerCm >= 209.9, 4);
-        KeyEv(Key.Space, pressed: false);
+        KeyEv(Key.Up, pressed: false);
         await Frames(2);
-        Check("L3: holding to the top is never correct", S.LastMeasurement is { Correct: false, MeasuredBand: 0 });
+        Check("L3: holding to the top is never correct", S.LastMeasurement is { Correct: false });
         await Wrong();
         await Wrong();
         Check("L3: mismeasures are errors (Chaos)", S.Mismeasures >= 3 && S.ChaosTriggers >= 1, $"mis {S.Mismeasures} chaos {S.Chaos}");
-        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order marker speed 39 cm/s", Math.Abs(S.MarkerSpeed - 39) < 1e-6, $"{S.MarkerSpeed}");
+        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order sweep 130 cm/s", Math.Abs(S.MarkerSpeed - 130) < 1e-6, $"{S.MarkerSpeed}");
         await Snap("33_l3_rush_order");
         // natural failure: let the clock run out fast
         Engine.TimeScale = 25;
@@ -565,12 +566,12 @@ public partial class DevHarness : Node
     private async Task TutorialStep()
     {
         var card = V.CurrentCardView;
-        if (V.DevNewRules) { await Sec(0.3); await Tap(Key.Space); return; }
+        if (V.DevNewRules) { await Sec(0.3); await Tap(Key.Up); return; }
         if (V.DevTutArchiving) { await Tap(Key.Space); return; }
         if (V.Level.Measures && card != null && (V.DevTutMeasureWaiting || V.DevTutMeasuring))
         {
-            if (!V.DevTutMeasuring && !_spaceDown) { KeyEv(Key.Space); _spaceDown = true; }
-            else if (V.DevTutMeasuring && V.DevTutMarker >= card.Spec.HeightCm - 0.5) { KeyEv(Key.Space, pressed: false); _spaceDown = false; }
+            if (!V.DevTutMeasuring && !_spaceDown) { KeyEv(Key.Up); _spaceDown = true; }
+            else if (V.DevTutMeasuring && V.DevTutMarker >= card.Spec.HeightCm - 2) { KeyEv(Key.Up, pressed: false); _spaceDown = false; }
             await Frames(1);
             return;
         }

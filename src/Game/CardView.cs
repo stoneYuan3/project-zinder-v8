@@ -104,7 +104,8 @@ public partial class CardView : Control
                 DrawSetTransformMatrix(baseXf);
                 DrawLine(new Vector2(0, HeightRules.FloorY), new Vector2(size.X, HeightRules.FloorY), new Color(0.3f, 0.25f, 0.3f), 3);
                 DrawSetTransformMatrix(Transform2D.Identity);
-                V52.DrawL3Candidate(this, Spec.LookId, Spec.HeightCm, Spec.Hat?.Slot, baseXf);
+                DrawZone(baseXf);
+                V52.DrawL3Candidate(this, Spec.LookId, Spec.HeightCm, null, baseXf);
                 if (ShowSkullLine) DrawSkullLine(baseXf);
                 if (MarkerCm is { } cm) DrawMarker(cm, baseXf);
                 break;
@@ -170,13 +171,29 @@ public partial class CardView : Control
         }
     }
 
-    /// <summary>L3: the marker line across the whole card (the column beside it shows the band).</summary>
+    /// <summary>L3: the sweep line across the card, rising from the feet.</summary>
     private void DrawMarker(double cm, Transform2D xf)
     {
         DrawSetTransformMatrix(xf);
         float y = HeightRules.CardY(cm);
-        DrawLine(new Vector2(-70, y), new Vector2(Art.CardSize.X, y), new Color(0.08f, 0.05f, 0.1f), 9);
-        DrawLine(new Vector2(-70, y), new Vector2(Art.CardSize.X, y), MarkerColor, 5);
+        DrawLine(new Vector2(0, y), new Vector2(Art.CardSize.X, y), new Color(0.08f, 0.05f, 0.1f), 9);
+        DrawLine(new Vector2(0, y), new Vector2(Art.CardSize.X, y), MarkerColor, 5);
+        DrawColoredPolygon(new[] { new Vector2(0, y - 14), new Vector2(22, y), new Vector2(0, y + 14) }, MarkerColor);
+        DrawSetTransformMatrix(Transform2D.Identity);
+    }
+
+    /// <summary>L3 (v8.3): the target zone follows this candidate's own skull height (± the level's zone): a glowing
+    /// bracket on the left edge and a faint band across the card. No scale ticks.</summary>
+    private void DrawZone(Transform2D xf)
+    {
+        DrawSetTransformMatrix(xf);
+        float y0 = HeightRules.CardY(Spec.HeightCm + Spec.Level.ZoneHalfCm), y1 = HeightRules.CardY(Spec.HeightCm - Spec.Level.ZoneHalfCm);
+        float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 5);
+        var lime = new Color(0.83f, 0.93f, 0.2f);
+        DrawRect(new Rect2(0, y0, Art.CardSize.X, y1 - y0), new Color(lime, 0.16f + 0.08f * pulse));
+        DrawRect(new Rect2(0, y0, 26, y1 - y0), new Color(lime, 0.75f + 0.25f * pulse));
+        DrawLine(new Vector2(0, y0), new Vector2(44, y0), new Color(0.1f, 0.08f, 0.12f), 3);
+        DrawLine(new Vector2(0, y1), new Vector2(44, y1), new Color(0.1f, 0.08f, 0.12f), 3);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 

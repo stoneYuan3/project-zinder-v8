@@ -1,4 +1,19 @@
-# ZINDER: Still Dying to Meet You (v8.2)
+# ZINDER: Still Dying to Meet You (v8.3)
+
+**v8.3 playtest changes (on top of V5.2):**
+- **L3 is a sweep:** hold **W / ↑**. The line rises from the candidate's feet at 100 cm/s (130 during Rush Order); release inside the glowing zone, which is **the candidate's own skull height ± 8 cm**.
+  - No tombstone scale, no hats or tall hair. Space only taps for archiving.
+- **Tutorials:** lines use the story dialog box at the bottom, which slides away while the strip under the card is demonstrated. No spotlight dimming.
+- **Dialogue:** half-body characters behind the desk layer (office room + desk exported separately). The player's name tab is tinted and the listener dims. The small heart on the box is removed.
+- **Other:**
+  - "less" instead of "fewer"
+  - interactables wiggle on hover (no glow)
+  - the hanky flies to Zombella; a new veil
+  - a fuller results board with the Flesh icon
+  - a fuller staff folder (Maggie: "Prevents Chaos from happening once / twice / three times")
+  - flat level-select buttons
+  - the in-play client sits below the speech bubble
+- **Script:** TUT301 / 302 / 304 / 305 / 306A are rewritten for the zone (en + zh), and need team review.
 
 v8.2 implements `CDD V5.2 中文版.md` (CDD V5.2, 2026-12-01) with the art batch in `asset-1201/`. v8.0–8.1 followed `ZINDER_CDD_V5_1_EN (2).docx`, which this version replaces.
 

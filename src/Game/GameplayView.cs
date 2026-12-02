@@ -94,6 +94,9 @@ public partial class GameplayView : Control
     private float _stackShown = 5f, _bandsShown = 5f;
     // tutorial spotlight (CDD II.L): everything dims except the tutorial panel and one UI rect
     private Painter _spot = null!;
+    private DialogBoxView _tutBox = null!;
+    const float TutBoxK = 0.72f;
+    static float TutBoxY => 1080 - DialogBoxView.ArtSize.Y * TutBoxK + 8;
     private Rect2? _spotRect;
 
     /// <summary>The room behind the screen; RushOrder Chaos shakes it (never the card or the scale).</summary>
@@ -123,7 +126,7 @@ public partial class GameplayView : Control
 
         // ---- left: client + Today Service card (Edgar / Maggie)
         _client = new NpcView { Framed = false, ShowName = false, PlayArt = true };
-        UiKit.Place(_client, 50, 236, 400, 580);
+        UiKit.Place(_client, 50, 330, 400, 560);   // below the speech bubble so it never covers the face
         _stage.AddChild(_client);
         var serviceTex = Art.Ui("service_card.png");
         _service = new Painter
@@ -159,9 +162,7 @@ public partial class GameplayView : Control
             Paint = p =>
             {
                 bool held = (_s?.Measuring ?? false) || _tutMeasuring;
-                var r = new Rect2(0, held ? 6 : 0, p.Size.X, 78);
-                if (spaceTex != null) Art.DrawFit(p, spaceTex, r, held ? new Color(0.8f, 1f, 0.6f) : Colors.White);
-                else Art.Fill(p, Art.RoundRect(10, r.Position.Y + 20, p.Size.X - 10, r.Position.Y + 100, 16), UiKit.Cream, UiKit.Dark, 4);
+                DrawKeycaps(p, new Vector2(p.Size.X / 2, 40), held);
             },
             Animated = true, Visible = false,
         };
@@ -254,7 +255,16 @@ public partial class GameplayView : Control
         tv.AddChild(_tutText);
         _tutPrompt = UiKit.Label("", 22, UiKit.PhoneDim, HorizontalAlignment.Right, bold: true);
         tv.AddChild(_tutPrompt);
+        _tutPanel.Modulate = new Color(1, 1, 1, 0);   // v8.3: the text is in the dialog box; the panel is only a flag
         _stage.AddChild(_tutPanel);
+
+        _tutBox = new DialogBoxView(TutBoxK) { Visible = false };
+        _tutBox.Position = new Vector2((1920 - DialogBoxView.ArtSize.X * TutBoxK) / 2, 1100);
+        _tutBox.OnAdvanceClick = () =>
+        {
+            if (_tutKey != null && _tutKeyFilter != null && _tutKeyFilter(Key.Enter)) { var t = _tutKey; _tutKey = null; t.TrySetResult(Key.Enter); }
+        };
+        _stage.AddChild(_tutBox);
 
         _spot = new Painter { Paint = PaintSpot, Animated = true, Visible = false };
         UiKit.Place(_spot, 0, 0, 1920, 1080);
@@ -345,7 +355,7 @@ public partial class GameplayView : Control
         _bubble.Visible = false;
         _tutPanel.Visible = false;
         _client.Npc = level.ClientId;
-        _column.Visible = level.Measures;
+        _column.Visible = false;   // v8.3: no tombstone scale; the zone is on the card
         _service.Visible = staff.Edgar > 0 || staff.Maggie > 0;
         _spaceHint.Visible = level.Measures;
         _stackShown = _bandsShown = 5f;
@@ -626,15 +636,22 @@ public partial class GameplayView : Control
 
     // ------------------------------------------------------------------ measuring (range_measure)
 
+    /// <summary>Space: archive taps only (Undead Soulmate Time).</summary>
     private void SpacePressed()
     {
         if (_mode != Mode.Round || _s == null || _paused || _menuOpen) return;
-        if (_s.Phase == RoundPhase.Archive) { _s.ArchiveTap(); return; }
+        if (_s.Phase == RoundPhase.Archive) _s.ArchiveTap();
+    }
+
+    /// <summary>L3 (v8.3): W / Up pressed = the line starts sweeping up from the feet.</summary>
+    private void MeasurePressed()
+    {
+        if (_mode != Mode.Round || _s == null || _paused || _menuOpen || _s.Phase != RoundPhase.Normal) return;
         if (!_level.Measures || !_cardReady || _card == null) return;
         if (_s.BeginMeasure()) _markerTick = _s.MarkerCm;
     }
 
-    private void SpaceReleased()
+    private void MeasureReleased()
     {
         if (_mode != Mode.Round || _s == null || !_level.Measures || !_s.Measuring) return;
         var card = _card;
@@ -654,7 +671,7 @@ public partial class GameplayView : Control
         {
             card.Stamp = G.T("stamp.mismeasured");
             FleshLoss();
-            Flash(G.F("feedback.mismeasure", BandName(m.MeasuredBand), BandName(m.TrueBand)) + "   " + G.T("feedback.streak_reset"), UiKit.Bad);
+            Flash(G.T("feedback.mismeasure") + "   " + G.T("feedback.streak_reset"), UiKit.Bad);
         }
         bool archive = _s.Phase == RoundPhase.Archive;
         // the card files itself to its true side (the same direction meaning as the counting levels)
@@ -794,7 +811,13 @@ public partial class GameplayView : Control
         if (k.Keycode == Key.Space)
         {
             if (k.Pressed) SpacePressed();
-            else SpaceReleased();
+            vp?.SetInputAsHandled();
+            return;
+        }
+        if (_level.Measures && k.Keycode is Key.W or Key.Up)
+        {
+            if (k.Pressed) MeasurePressed();
+            else MeasureReleased();
             vp?.SetInputAsHandled();
             return;
         }
@@ -964,7 +987,7 @@ public partial class GameplayView : Control
             {
                 _card.MarkerCm = _s.MarkerCm;
                 _card.MarkerColor = UiKit.Wine;
-                if (_s.MarkerCm >= _markerTick + 10) { _markerTick += 10; G.Sfx.Play(SfxEvent.MarkerTick); }   // one stone tap per band
+                if (_s.MarkerCm >= _markerTick + 20) { _markerTick += 20; G.Sfx.Play(SfxEvent.MarkerTick); }
             }
             // last-second warning tick
             if (_s.CardTimerArmed && _s.CardTimeLeft <= 1.0 && _lastSecondTick != _s.CurrentCard?.Serial)
@@ -1049,6 +1072,7 @@ public partial class GameplayView : Control
             _rule.Text = G.F("tc.taps", HudTaps, GameConfig.ArchiveTapsNeeded) + "     " + G.F("tc.time", left) + "     " + G.T("tc.hint");
         }
         else _rule.Text = _ruleText;
+        _rule.Visible = !(_mode == Mode.Tutorial && _tutPanel.Visible);   // hidden behind the tutorial dialog box
     }
 
     private string _ruleText = "";
@@ -1091,6 +1115,21 @@ public partial class GameplayView : Control
         _goal.QueueRedraw();
         _folders.QueueRedraw();
         UpdateHud();
+    }
+
+    /// <summary>W and ↑ keycaps (L3 measuring key); they press down while held.</summary>
+    private static void DrawKeycaps(CanvasItem p, Vector2 centre, bool held, float size = 64)
+    {
+        var bold = G.Theme.GetFont("bold", "Fonts");
+        string[] keys = { "W", "↑" };
+        for (int i = 0; i < 2; i++)
+        {
+            var c = centre + new Vector2((i - 0.5f) * (size + 24), held ? 5 : 0);
+            var r = new Rect2(c - new Vector2(size, size) / 2, new Vector2(size, size));
+            Art.Fill(p, Art.RoundRect(r.Position.X, r.Position.Y + 6, r.End.X, r.End.Y + 6, 12), new Color(0.2f, 0.2f, 0.25f));
+            Art.Fill(p, Art.RoundRect(r.Position.X, r.Position.Y, r.End.X, r.End.Y, 12), held ? Lime : new Color(0.93f, 0.93f, 0.88f), new Color(0.1f, 0.08f, 0.12f), 4);
+            p.DrawString(bold, new Vector2(r.Position.X, r.End.Y - size * 0.25f), keys[i], HorizontalAlignment.Center, size, (int)(size * 0.6f), new Color(0.1f, 0.08f, 0.12f));
+        }
     }
 
     /// <summary>L3: an arrow key only shows "Not this level" (never an error, CDD II.L).</summary>
@@ -1367,6 +1406,7 @@ public partial class GameplayView : Control
         _mode = Mode.Idle;
         _guide = null;
         _tutPanel.Visible = false;
+        TutBox(false);
         _chaos.Visible = false;
         RemoveCard(ref _card);
         RemoveCard(ref _tcCard);
@@ -1426,17 +1466,26 @@ public partial class GameplayView : Control
         DevTutIntro = false;
     }
 
-    /// <summary>Shows a tutorial instruction (speaker + text) in the panel over the left column.</summary>
+    /// <summary>Shows a tutorial line in the story dialog box at the bottom (same look as story dialogue).</summary>
     public void TutSay(string speaker, string text, string? prompt = null)
     {
-        _tutName.Text = speaker == "" ? G.T("tut.title") : G.T("speaker." + speaker);
-        _tutPlate.AddThemeStyleboxOverride("panel",
-            speaker == "" ? UiKit.Box(UiKit.PhoneDim, 14, UiKit.Frame, 2, 12) : UiKit.SpeakerPlate(speaker, 12));
-        _tutText.Text = text;
-        _tutPrompt.Text = prompt ?? "";
-        _tutPanel.Size = new Vector2(460, 0);
-        _tutPanel.Visible = true;
+        if (speaker == "") _tutBox.SetTitle(G.T("tut.title"), text);
+        else _tutBox.Set(speaker, text);
+        _tutBox.ShowHand = false;
+        TutBox(true);
         _bubble.Visible = false;
+    }
+
+    /// <summary>Slides the tutorial dialog box out of the way while a step needs the strip under the card.</summary>
+    public void TutBox(bool show)
+    {
+        float y = show ? TutBoxY : 1100;
+        _tutPanel.Visible = show;   // kept as the "tutorial text is up" flag for the speech bubble
+        if (Mathf.IsEqualApprox(_tutBox.Position.Y, y)) return;
+        _tutBox.Visible = true;
+        var tw = _tutBox.CreateTween();
+        tw.TweenProperty(_tutBox, "position:y", y, ReduceMotion ? 0.05 : 0.2);
+        if (!show) tw.TweenCallback(Callable.From(() => _tutBox.Visible = false));
     }
 
     public void TutSayLine(string lineId, string? prompt = null)
@@ -1471,10 +1520,10 @@ public partial class GameplayView : Control
 
     public async Task TutWaitContinue()
     {
-        _tutPrompt.Text = G.T("tut.continue");
+        _tutBox.ShowHand = true;
         await TutWaitKey(k => k is Key.Enter or Key.KpEnter or Key.Space);
         G.Sfx.Play(SfxEvent.DialogueAdvance);
-        _tutPrompt.Text = "";
+        _tutBox.ShowHand = false;
     }
 
     public static SwipeDir DirOf(Key k) => k switch
@@ -1641,7 +1690,8 @@ public partial class GameplayView : Control
             "column" => new Rect2(ColumnX - 40, GroundScreenY - 215 * HeightRules.PxPerCm, ColumnW + 60, 215 * HeightRules.PxPerCm),
             _ => null,
         };
-        _spot.Visible = _spotRect != null;
+        _spotRect = null;   // v8.3: no spotlight dimming
+        _spot.Visible = false;
     }
 
     /// <summary>Edgar's portrait on the Today's Service card highlights once (run start, target reached, TUT200).</summary>
@@ -1680,24 +1730,21 @@ public partial class GameplayView : Control
         Outline(title, 14);
         root.AddChild(UiKit.Place(title, 0, 160, 1920, 120));
         var bold = G.Theme.GetFont("bold", "Fonts");
-        var spaceTex = Art.Ui("card_combo_space_key.png");
         var keys = new Painter
         {
             Paint = p =>
             {
-                string[] glyphs = { "←", "↑", "→" };
-                for (int i = 0; i < 3; i++)
+                // ← and → greyed and struck out; W / ↑ highlighted (the L3 measuring key)
+                string[] glyphs = { "←", "→" };
+                for (int i = 0; i < 2; i++)
                 {
                     var r = new Rect2(i * 150, 20, 120, 120);
                     Art.Fill(p, Art.RoundRect(r.Position.X, r.Position.Y, r.End.X, r.End.Y, 18), new Color(0.35f, 0.33f, 0.38f), new Color(0.2f, 0.2f, 0.22f), 4);
                     p.DrawString(bold, r.Position + new Vector2(0, 92), glyphs[i], HorizontalAlignment.Center, 120, 80, new Color(0.6f, 0.6f, 0.62f));
                 }
-                p.DrawLine(new Vector2(-10, 150), new Vector2(440, 10), UiKit.Bad, 12);
+                p.DrawLine(new Vector2(-10, 150), new Vector2(290, 10), UiKit.Bad, 12);
                 var sr = new Rect2(560, 0, 420, 160);
-                float k = 1f + 0.05f * Mathf.Sin(p.Time * 6);
-                var rr = new Rect2(sr.GetCenter() - sr.Size * k / 2, sr.Size * k);
-                if (spaceTex != null) Art.DrawFit(p, spaceTex, rr);
-                else Art.Fill(p, Art.RoundRect(rr.Position.X, rr.Position.Y, rr.End.X, rr.End.Y, 18), UiKit.Cream, Lime, 6);
+                DrawKeycaps(p, sr.GetCenter(), Mathf.Sin(p.Time * 6) > 0.6f, 120);
                 p.DrawRect(sr.Grow(10), new Color(Lime, 0.6f + 0.4f * Mathf.Sin(p.Time * 6)), false, 6);
             },
             Animated = true,
@@ -1710,7 +1757,7 @@ public partial class GameplayView : Control
         AddChild(root);
         DevNewRules = true;
         G.Sfx.Play(SfxEvent.Popup);
-        await TutWaitKey(k => k == Key.Space);
+        await TutWaitKey(k => k is Key.W or Key.Up);
         DevNewRules = false;
         root.QueueFree();
     }
@@ -1726,7 +1773,7 @@ public partial class GameplayView : Control
     private void TutorialKey(InputEventKey k)
     {
         var vp = GetViewport();
-        if (k.Keycode == Key.Space && (_tutMeasureTcs != null || _tutMeasuring))
+        if (k.Keycode is Key.W or Key.Up && _level.Measures && (_tutMeasureTcs != null || _tutMeasuring))
         {
             if (k.Pressed && !_tutMeasuring && _card != null)
             {
@@ -1767,7 +1814,7 @@ public partial class GameplayView : Control
         if (DirOf(k.Keycode) != SwipeDir.None)
         {
             _arrowFlash[DirOf(k.Keycode)] = _progress.Time;
-            if (_level.Measures) { NotThisLevel(); vp?.SetInputAsHandled(); return; }
+            if (_level.Measures && k.Keycode is not (Key.W or Key.Up)) { NotThisLevel(); vp?.SetInputAsHandled(); return; }
         }
         if (_tutKey != null && _tutKeyFilter != null && _tutKeyFilter(k.Keycode))
         {
@@ -1786,7 +1833,7 @@ public partial class GameplayView : Control
             _tutMarker = Math.Min(_level.MarkerEndCm, _tutMarker + _tutSpeed * delta);
             _card.MarkerCm = _tutMarker;
             _card.MarkerColor = UiKit.Wine;
-            if (_tutMarker >= _markerTick + 10) { _markerTick += 10; G.Sfx.Play(SfxEvent.MarkerTick); }
+            if (_tutMarker >= _markerTick + 20) { _markerTick += 20; G.Sfx.Play(SfxEvent.MarkerTick); }
         }
         if (_tutWindowTcs != null)
         {

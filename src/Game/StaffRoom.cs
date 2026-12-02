@@ -100,10 +100,11 @@ public partial class StaffRoom : Control
         var p = new Painter { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, Animated = true };
         p.Paint = q =>
         {
-            var rr = new Rect2(Vector2.Zero, q.Size);
-            if (hover) q.DrawCircle(q.Size / 2, q.Size.X * 0.55f, new Color(0.83f, 0.93f, 0.2f, 0.35f));
+            q.DrawSetTransform(q.Size / 2, hover ? Mathf.Sin(q.Time * 18) * 0.1f : 0, Vector2.One);
+            var rr = new Rect2(-q.Size / 2, q.Size);
             if (tex != null) Art.DrawFit(q, tex, rr);
-            else q.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, q.Size.Y * 0.8f), glyph, HorizontalAlignment.Center, q.Size.X, 90, UiKit.Gold);
+            else q.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(rr.Position.X, q.Size.Y * 0.3f), glyph, HorizontalAlignment.Center, q.Size.X, 90, UiKit.Gold);
+            q.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         };
         p.MouseEntered += () => hover = true;
         p.MouseExited += () => hover = false;
@@ -261,38 +262,45 @@ public partial class StaffRoom : Control
         var folderR = new Rect2(1000, 300, 860, 678);
         if (folderTex != null) _scene.AddChild(UiKit.Place(new TextureRect { Texture = folderTex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Stop }, folderR.Position.X, folderR.Position.Y, folderR.Size.X, folderR.Size.Y));
         else _scene.AddChild(UiKit.Place(new Panel { MouseFilter = MouseFilterEnum.Ignore }, folderR.Position.X, folderR.Position.Y, folderR.Size.X, folderR.Size.Y));
-        var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        col.AddThemeConstantOverride("separation", 8);
-        UiKit.Place(col, folderR.Position.X + 60, folderR.Position.Y + 110, folderR.Size.X - 120, folderR.Size.Y - 140);
+        var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        col.AddThemeConstantOverride("separation", 14);
+        UiKit.Place(col, folderR.Position.X + 60, folderR.Position.Y + 96, folderR.Size.X - 120, folderR.Size.Y - 120);
         _scene.AddChild(col);
         var ink = UiKit.PhoneInk;
-        col.AddChild(UiKit.Label(G.T($"speaker.{key}"), 50, UiKit.Wine, bold: true));
-        col.AddChild(Wrap(G.T($"staff.role_{key}"), 24, UiKit.PhoneDim));
-        col.AddChild(UiKit.Label(G.F("staff.level", lv, GameConfig.StaffMaxLevel), 34, ink, bold: true));
-        var current = Wrap(G.F("staff.current", Effect(id, Math.Max(1, lv))), 28, ink);
-        if (_highlight == key)
-        {
-            var hl = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-            hl.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(0.83f, 0.93f, 0.2f, 0.55f), 10, UiKit.Wine, 3, 10));
-            hl.AddChild(current);
-            col.AddChild(hl);
-        }
-        else col.AddChild(current);
+        // name + level badge on one row
+        var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        head.AddThemeConstantOverride("separation", 28);
+        head.AddChild(UiKit.Label(G.T($"speaker.{key}"), 60, UiKit.Wine, bold: true));
+        var badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        badge.AddThemeStyleboxOverride("panel", UiKit.Box(UiKit.Wine, 16, Colors.White, 3, 18));
+        badge.AddChild(UiKit.Label(G.F("staff.level", lv, GameConfig.StaffMaxLevel), 48, Colors.White, bold: true));
+        head.AddChild(badge);
+        col.AddChild(head);
+        col.AddChild(Wrap(G.T($"staff.role_{key}"), 26, UiKit.PhoneDim));
+        // the current effect: big, on a lime highlight
+        var hl = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        bool tutorialHighlight = _highlight == key;
+        hl.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(0.83f, 0.93f, 0.2f, tutorialHighlight ? 0.95f : 0.7f), 12, tutorialHighlight ? UiKit.Wine : null, tutorialHighlight ? 4 : 0, 16));
+        hl.AddChild(Wrap(G.F("staff.current", Effect(id, Math.Max(1, lv))), 38, ink, bold: true));
+        col.AddChild(hl);
         if (lv < GameConfig.StaffMaxLevel)
         {
             int cost = Economy.NextCost(Save, id);
-            col.AddChild(Wrap(G.F("staff.next", Effect(id, lv + 1)), 26, UiKit.PhoneDim));
-            col.AddChild(UiKit.Label(G.F("staff.cost", cost), 32, UiKit.Wine, bold: true));
-            var btn = UiKit.Button(G.T("staff.upgrade"), () => Upgrade(id), 32, new Vector2(420, 84));
-            btn.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            col.AddChild(Wrap(G.F("staff.next", Effect(id, lv + 1)), 30, UiKit.PhoneDim));
+            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+            row.AddThemeConstantOverride("separation", 30);
+            var btn = UiKit.Button(G.T("staff.upgrade"), () => Upgrade(id), 38, new Vector2(400, 100));
             btn.Disabled = Save.Flesh < cost || !_interactive;
-            col.AddChild(btn);
+            row.AddChild(btn);
             DevUpgrade[id] = btn;
-            if (Save.Flesh < cost) col.AddChild(UiKit.Label(G.F("staff.short", cost - Save.Flesh), 26, UiKit.BadDark, bold: true));
+            var price = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+            price.AddChild(UiKit.Label(G.F("staff.cost", cost), 36, UiKit.Wine, bold: true));
+            if (Save.Flesh < cost) price.AddChild(UiKit.Label(G.F("staff.short", cost - Save.Flesh), 28, UiKit.BadDark, bold: true));
+            row.AddChild(price);
+            col.AddChild(row);
         }
-        else col.AddChild(UiKit.Label(G.T("staff.max"), 56, UiKit.GoodDark, HorizontalAlignment.Left, bold: true));
-        if (_flash != null) col.AddChild(UiKit.Label(_flash, 30, UiKit.GoodDark, bold: true));
-
+        else col.AddChild(UiKit.Label(G.T("staff.max"), 80, UiKit.GoodDark, HorizontalAlignment.Left, bold: true));
+        if (_flash != null) col.AddChild(UiKit.Label(_flash, 34, UiKit.GoodDark, bold: true));
         BuildFrames();
     }
 
@@ -315,7 +323,8 @@ public partial class StaffRoom : Control
             {
                 var rr = new Rect2(Vector2.Zero, q.Size);
                 bool hl = staff && _highlight == (Order[slot] == StaffId.Edgar ? "edgar" : "maggie");
-                if (hover || hl) q.DrawRect(rr.Grow(6), new Color(0.83f, 0.93f, 0.2f, hl ? 0.6f + 0.4f * Mathf.Sin(q.Time * 6) : 0.8f), false, 6);
+                if (hl) q.DrawRect(rr.Grow(6), new Color(0.83f, 0.93f, 0.2f, 0.6f + 0.4f * Mathf.Sin(q.Time * 6)), false, 6);
+                frame.Rotation = hover ? Mathf.Sin(q.Time * 18) * 0.05f : 0;   // hover = a small wiggle
                 if (current) q.DrawRect(rr.Grow(3), UiKit.Accent, false, 4);
                 if (polaroid != null) q.DrawTextureRect(polaroid, rr, false);
                 else q.DrawRect(rr, new Color(0.85f, 0.85f, 0.85f));
@@ -325,6 +334,7 @@ public partial class StaffRoom : Control
             frame.MouseExited += () => hover = false;
             frame.GuiInput += ev => { if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) { frame.AcceptEvent(); SelectPortrait(slot); } };
             UiKit.Place(frame, r.Position.X, r.Position.Y, r.Size.X, r.Size.Y);
+            frame.PivotOffset = r.Size / 2;
             _frames.AddChild(frame);
             if (staff && V52.Character(Order[i] == StaffId.Edgar ? "edgar" : "maggie") is { } tex)
             {
@@ -337,16 +347,17 @@ public partial class StaffRoom : Control
         }
     }
 
-    private static Label Wrap(string text, int size, Color color)
+    private static Label Wrap(string text, int size, Color color, bool bold = false)
     {
         var l = UiKit.Wrapped(text, size, color);
+        if (bold) l.AddThemeFontOverride("font", G.Theme.GetFont("bold", "Fonts"));
         l.CustomMinimumSize = new Vector2(720, 0);
         return l;
     }
 
     public static string Effect(StaffId id, int level) => id == StaffId.Edgar
         ? G.F("effect.edgar", GameConfig.EdgarBonus(level), Math.Max(GameConfig.StreakMin, 10 - GameConfig.EdgarBonus(level)))
-        : G.F("effect.maggie", GameConfig.MaggieChargesFor(level));
+        : G.T($"effect.maggie.{Math.Clamp(GameConfig.MaggieChargesFor(level), 1, 3)}");
 
     private void Upgrade(StaffId id)
     {

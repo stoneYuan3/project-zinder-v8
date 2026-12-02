@@ -60,8 +60,8 @@
     "zh": "第3关：量身定做"
   },
   "level.3.desc": {
-    "en": "Mortimer Plank · measure with the tombstones · 170–180 cm",
-    "zh": "Mortimer Plank · 用墓碑量身高 · 170–180 厘米"
+    "en": "Mortimer Plank · hold W / ↑ to measure · 170–180 cm",
+    "zh": "Mortimer Plank · 按住 W / ↑ 量身高 · 170–180 厘米"
   },
   "speaker.morta": {
     "en": "Aunt Morta",
@@ -184,16 +184,16 @@
     "zh": "开始"
   },
   "rule.l1": {
-    "en": "Rule: exactly {0} eyes with pupils   ·   ← A fewer   ↑ W equal   → D more",
+    "en": "Rule: exactly {0} eyes with pupils   ·   ← A less   ↑ W equal   → D more",
     "zh": "规则：刚好 {0} 只有瞳孔的眼睛   ·   ← A 更少   ↑ W 相等   → D 更多"
   },
   "rule.l2": {
-    "en": "Rule: exactly {0} bright ribs   ·   ← A fewer   ↑ W equal   → D more",
+    "en": "Rule: exactly {0} bright ribs   ·   ← A less   ↑ W equal   → D more",
     "zh": "规则：刚好 {0} 根亮肋骨   ·   ← A 更少   ↑ W 相等   → D 更多"
   },
   "rule.l3": {
-    "en": "Rule: {0}–{1} cm to the skull top   ·   hold SPACE, release in their band",
-    "zh": "规则：身高 {0}–{1} 厘米（量到头骨顶）   ·   按住空格，在他们的档位松手"
+    "en": "Rule: {0}–{1} cm   ·   hold W / ↑, release in the glowing zone",
+    "zh": "规则：{0}–{1} 厘米   ·   按住 W / ↑，在发光区间里松手"
   },
   "ind.more": {
     "en": ">{0}",
@@ -216,7 +216,7 @@
     "zh": "<{0}"
   },
   "keys.left": {
-    "en": "← / A  FEWER",
+    "en": "← / A  LESS",
     "zh": "← / A  更少"
   },
   "keys.up": {
@@ -232,7 +232,7 @@
     "zh": "自动归类"
   },
   "dir.left": {
-    "en": "← FEWER",
+    "en": "← LESS",
     "zh": "← 更少"
   },
   "dir.up": {
@@ -300,8 +300,8 @@
     "zh": "太慢了！连对清零"
   },
   "feedback.mismeasure": {
-    "en": "Mismeasured: stopped in {0}, they are in {1}.",
-    "zh": "测量错误：停在{0}，实际在{1}。"
+    "en": "Mismeasured: missed the zone.",
+    "zh": "测量错误：没停在区间里。"
   },
   "feedback.archive_timeout": {
     "en": "The file was pulled back. No penalty.",
@@ -535,10 +535,6 @@
     "en": "streak target −{0} (need {1} in a row)",
     "zh": "连续目标 −{0}（需要连续答对 {1} 次）"
   },
-  "effect.maggie": {
-    "en": "{0} plate(s) per run: each cancels a Chaos about to start",
-    "zh": "每局 {0} 个盘子：每个可取消一次即将触发的混乱"
-  },
   "settings.title": {
     "en": "Settings",
     "zh": "设置"
@@ -616,12 +612,12 @@
     "zh": "正确！"
   },
   "tut.l3.hold_longer": {
-    "en": "Hold SPACE a little longer.",
-    "zh": "按住空格久一点。"
+    "en": "Hold W / ↑ a little longer.",
+    "zh": "按住 W / ↑ 久一点。"
   },
   "tut.l3.solo": {
-    "en": "Full speed, no help. Hold SPACE and release in their band.",
-    "zh": "全速，没有提示。按住空格，在他们的档位松手。"
+    "en": "Full speed, no help. Hold W / ↑ and release in the zone.",
+    "zh": "全速，没有提示。按住 W / ↑，在区间里松手。"
   },
   "tut.l3.solo_miss": {
     "en": "A little off. You'll get the hang of it.",
@@ -648,8 +644,8 @@
     "zh": "<{0}"
   },
   "hint.measure": {
-    "en": "Measure height: hold SPACE, release at their height.",
-    "zh": "量身高：按住空格，升到他们的身高再松手。"
+    "en": "Hold W / ↑: the line rises from their feet. Release in the glowing zone.",
+    "zh": "按住 W / ↑：线从脚下往上升，在发光的区间里松手。"
   },
   "band.n": {
     "en": "band {0}",
@@ -776,7 +772,19 @@
     "zh": "玩法变了：量身高，不用分类"
   },
   "tut.l3.press_space": {
-    "en": "Press SPACE to continue",
-    "zh": "按空格继续"
+    "en": "Press W / ↑ to continue",
+    "zh": "按 W / ↑ 继续"
+  },
+  "effect.maggie.1": {
+    "en": "Prevents Chaos from happening once",
+    "zh": "阻止混乱发生一次"
+  },
+  "effect.maggie.2": {
+    "en": "Prevents Chaos from happening twice",
+    "zh": "阻止混乱发生两次"
+  },
+  "effect.maggie.3": {
+    "en": "Prevents Chaos from happening three times",
+    "zh": "阻止混乱发生三次"
   }
 }

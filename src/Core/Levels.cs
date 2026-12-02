@@ -74,7 +74,9 @@ public sealed record LevelDef
     public int[] BandEdgesCm { get; init; } = Array.Empty<int>();
     /// <summary>Generated heights stay at least this far from every band edge.</summary>
     public int BandBufferCm { get; init; } = 2;
-    public int MarkerStartCm { get; init; } = 140;
+    /// <summary>L3 sweep: a release within ± this of the true skull height is correct (the zone on the card).</summary>
+    public double ZoneHalfCm { get; init; } = 8;
+    public int MarkerStartCm { get; init; } = 0;
     public int MarkerEndCm { get; init; } = 210;
     public double MarkerSpeedCmPerSec { get; init; } = 30.0;
     /// <summary>Tombstones from the ground (each one a 40 cm unit of the height scale).</summary>
@@ -142,7 +144,7 @@ public static class Levels
             Target = ItemKind.Rib, TargetCount = 5,
             LookIds = new[] { 0 },                                         // assets/v52/l2/xray_{count}.png
         },
-        // Level 3: Made to Measure (Mortimer Plank). Tombstone column + 10 cm bands.
+        // Level 3: Made to Measure (Mortimer Plank). Hold W / Up: the line sweeps up from the feet; release in the zone.
         new LevelDef
         {
             Number = 3, NarrativeId = "NAR_MORTIMER", ClientId = "mortimer", StoryPartnerId = "s3",
@@ -150,7 +152,7 @@ public static class Levels
             MainSeconds = 180, ArchiveGoal = 4,
             Chaos = ChaosEffect.RushOrder, ChaosSeconds = 4, ChaosMarkerMultiplier = 1.3,
             RangeMin = 170, RangeMax = 180, BandEdgesCm = new[] { 150, 160, 170, 180, 190, 200 }, BandBufferCm = 2,
-            MarkerStartCm = 140, MarkerEndCm = 210, MarkerSpeedCmPerSec = 30,
+            MarkerStartCm = 0, MarkerEndCm = 210, MarkerSpeedCmPerSec = 100, ZoneHalfCm = 8,
             LookIds = new[] { 0, 1, 2, 3, 4, 5 },                          // assets/v52/l3/cand_{look+1}.png
         },
     };
@@ -175,6 +177,7 @@ public static class Levels
             StreakTarget = GameConfig.StreakTarget ?? l.StreakTarget,
             ChaosThreshold = GameConfig.ChaosThreshold ?? l.ChaosThreshold,
             MarkerSpeedCmPerSec = GameConfig.MarkerSpeedCmPerSec ?? l.MarkerSpeedCmPerSec,
+            ZoneHalfCm = GameConfig.ZoneHalfCm ?? l.ZoneHalfCm,
         };
     }
 }

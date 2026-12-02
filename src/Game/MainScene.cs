@@ -175,7 +175,7 @@ public partial class MainScene : Control
         {
             int level = Levels.All[i].Number;
             float by = py + 200 + i * (btnH + gap);
-            var b = UiKit.Button("", () => _ = QuickPlay(level), 30, new Vector2(pw - 160, btnH));
+            var b = Flat(UiKit.Button("", () => _ = QuickPlay(level), 30, new Vector2(pw - 160, btnH)));
             UiKit.Place(b, px + 80, by, pw - 160, btnH);
             _levels.AddChild(b);
             var name = UiKit.Label("", 50, UiKit.Ink, HorizontalAlignment.Center, bold: true);
@@ -186,9 +186,19 @@ public partial class MainScene : Control
             b.AddChild(desc);
             _levelButtons.Add((b, name, desc));
         }
-        _levelsBack = UiKit.Button("", ShowTitle, 30, new Vector2(260, 84));
+        _levelsBack = Flat(UiKit.Button("", ShowTitle, 30, new Vector2(260, 84)));
         UiKit.Place(_levelsBack, px + (pw - 260) / 2, py + panelH - 112, 260, 84);
         _levels.AddChild(_levelsBack);
+    }
+
+    /// <summary>The previous flat button look (the tape art stretches badly at this size).</summary>
+    private static Button Flat(Button b)
+    {
+        b.AddThemeStyleboxOverride("normal", UiKit.Box(new Color(0.3f, 0.18f, 0.26f), 14, UiKit.Frame, 2));
+        b.AddThemeStyleboxOverride("hover", UiKit.Box(new Color(0.42f, 0.25f, 0.35f), 14, UiKit.Accent, 3));
+        b.AddThemeStyleboxOverride("pressed", UiKit.Box(new Color(0.55f, 0.2f, 0.36f), 14, UiKit.Accent, 3));
+        b.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        return b;
     }
 
     /// <summary>Front desk between chapters (office.png): click the folder stack for the next request (it glows on
@@ -230,12 +240,18 @@ public partial class MainScene : Control
     private void UpdateFolderCursor() =>
         _hubFolders.MouseDefaultCursorShape = _folderHover ? CursorShape.PointingHand : CursorShape.Arrow;
 
+    /// <summary>Hover = the folder stack (painted into office.png) bobs a little; no outline glow.</summary>
     private void PaintHubFolders(Painter p)
     {
         if (!_folderHover) return;
-        // glow along the stack's outline (the folders are painted into office.png)
-        var r = new Rect2(Vector2.Zero, p.Size).Grow(-6);
-        p.DrawRect(r, new Color(0.83f, 0.93f, 0.2f, 0.55f + 0.35f * Mathf.Sin(p.Time * 6)), false, 8);
+        var tex = V52.Tex("bg/office.png");
+        if (tex == null) return;
+        // the backdrop covers (-20,-20)-(1940,1100) keeping aspect: map this rect back into the texture
+        float k = Mathf.Max(1960f / tex.GetWidth(), 1120f / tex.GetHeight());
+        var origin = new Vector2(-20 + (1960 - tex.GetWidth() * k) / 2, -20 + (1120 - tex.GetHeight() * k) / 2);
+        var src = new Rect2((FolderStack.Position - origin) / k, FolderStack.Size / k);
+        float bob = -Mathf.Abs(Mathf.Sin(p.Time * 9)) * 7;
+        p.DrawTextureRectRegion(tex, new Rect2(new Vector2(0, bob), p.Size), src);
     }
 
     private void RefreshTexts()
@@ -727,10 +743,10 @@ public partial class MainScene : Control
         if (!ResultsShowNew)
             _results.AddChild(UiKit.Place(new ColorRect { Color = board, MouseFilter = MouseFilterEnum.Ignore }, 225, 740, 290, 175));   // the NEW! burst is painted in
 
-        // left: headline + stats on the board
-        L(G.T(r.Won ? "results.won" : "results.failed"), 64, r.Won ? UiKit.Gold : UiKit.Bad, 270, 300, 900, 84, bold: true);
-        L(G.T($"level.{r.LevelNumber}.name"), 32, UiKit.Accent, 272, 380, 900, 48, bold: true);
-        if (!r.Won) L(G.T("results.fail_line"), 28, UiKit.Ink, 272, 430, 900, 44);
+        // left: headline + stats on the board, large, in two columns
+        L(G.T(r.Won ? "results.won" : "results.failed"), 84, r.Won ? UiKit.Gold : UiKit.Bad, 260, 290, 940, 100, bold: true);
+        L(G.T($"level.{r.LevelNumber}.name"), 38, UiKit.Accent, 266, 392, 940, 54, bold: true);
+        if (!r.Won) L(G.T("results.fail_line"), 32, UiKit.Ink, 266, 446, 940, 48);
         string[] stats = r.Won
             ? new[]
             {
@@ -747,27 +763,30 @@ public partial class MainScene : Control
                 G.F("results.best_streak", r.BestStreak, r.StreakTarget),
                 G.F("results.kept", rep.Total),
             };
-        float sy = r.Won ? 450 : 490;
-        foreach (var s in stats) { L(s, 34, UiKit.Ink, 280, sy, 820, 50); sy += 52; }
+        float sy = r.Won ? 480 : 520;
+        for (int i = 0; i < stats.Length; i++)
+            L(stats[i], 46, UiKit.Ink, 280 + (i % 2) * 440, sy + (i / 2) * 82, 430, 64, bold: i % 2 == 0 && i == 0);
         if (ResultsShowNew)
         {
-            float uy = 760;
-            foreach (var k in rep.UnlockKeys) { L(G.T(k), 30, UiKit.Good, 520, uy, 600, 46, bold: true); uy += 46; }
+            float uy = 770;
+            foreach (var k in rep.UnlockKeys) { L(G.T(k), 34, UiKit.Good, 520, uy, 640, 48, bold: true); uy += 50; }
         }
 
-        // right: Flesh breakdown on the pinned paper
-        float px = 1300, pw = 300, py = 360;
-        L(G.T("results.flesh_title"), 34, UiKit.Wine, px, py, pw, 50, HorizontalAlignment.Center, true); py += 64;
-        void P(string text, Color c) { L(text, 24, c, px, py, pw, 40, HorizontalAlignment.Center); py += 42; }
+        // right: the pinned paper: Flesh icon + total, then the breakdown and the balance
+        float px = 1290, pw = 310, py = 320;
+        var icon = V52.Tex("hud/flesh_icon.png");
+        if (icon != null)
+            _results.AddChild(UiKit.Place(new TextureRect { Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore }, px + 20, py, pw - 40, 130));
+        py += 128;
+        L("+" + rep.Total, 76, UiKit.Wine, px, py, pw, 90, HorizontalAlignment.Center, true); py += 100;
+        void P(string text, Color c) { L(text, 26, c, px, py, pw, 40, HorizontalAlignment.Center); py += 40; }
         P(G.F("results.correct", r.Correct, r.FleshFromCorrect), paperInk);
         if (r.FleshLost > 0) P(G.F("results.errors", r.Wrong, r.FleshLost), UiKit.BadDark);
         P(G.F("results.archives", r.ArchivedCount, r.FleshFromArchives), paperInk);
         if (rep.ClearFlesh > 0) P(G.F("results.clear", rep.ClearFlesh), UiKit.GoodDark);
         if (rep.FirstClearFlesh > 0) P(G.F("results.first_clear", rep.FirstClearFlesh), UiKit.GoodDark);
-        py += 10;
-        L(G.F("results.flesh_total", rep.Total), 46, UiKit.Wine, px, py, pw, 60, HorizontalAlignment.Center, true); py += 70;
-        L(G.F("results.balance", rep.Balance), 28, paperInk, px, py, pw, 44, HorizontalAlignment.Center, true);
-
+        py += 12;
+        L(G.F("results.balance", rep.Balance), 32, paperInk, px, py, pw, 48, HorizontalAlignment.Center, true);
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", 24);
         UiKit.Place(row, 0, 960, 1920, 100);

@@ -1,0 +1,103 @@
+using Godot;
+
+namespace Zinder.Game;
+
+/// <summary>
+/// The story dialog box (assets/v52/ui/dialog_box.png, 1318 x 480 source px) with the name tab, the line text and the
+/// hand continue arrow, at scale <see cref="K"/>. Shared by story dialogue and the tutorials so both look the same.
+/// The name tab is tinted when the player speaks; the hand wiggles on hover and advances on click.
+/// </summary>
+public partial class DialogBoxView : Control
+{
+    static GameRoot G => GameRoot.I;
+    public static readonly Vector2 ArtSize = new(1318, 480);
+    static readonly Rect2 TabSrc = new(258, 62, 345, 128);
+    static readonly Color PlayerTint = new(0.55f, 0.85f, 2.1f);
+
+    public float K { get; }
+    public Action? OnAdvanceClick;
+    public bool PlayerSpeaking { get; private set; }
+    private readonly Label _name, _text;
+    private readonly Painter _hand;
+    private bool _handHover;
+    private Texture2D? _tex;
+
+    Rect2 In(float x, float y, float w, float h) => new(new Vector2(x, y) * K, new Vector2(w, h) * K);
+
+    public DialogBoxView(float k)
+    {
+        K = k;
+        Size = ArtSize * k;
+        MouseFilter = MouseFilterEnum.Ignore;
+        _tex = V52.Tex("ui/dialog_box.png");
+
+        var nameR = In(262, 80, 320, 100);
+        _name = UiKit.Label("", (int)(38 * k), Colors.White, HorizontalAlignment.Center, bold: true);
+        _name.AddThemeConstantOverride("outline_size", (int)(8 * k));
+        _name.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.04f, 0.1f));
+        UiKit.Place(_name, nameR.Position.X, nameR.Position.Y, nameR.Size.X, nameR.Size.Y);
+        AddChild(_name);
+        var textR = In(270, 228, 900, 165);
+        _text = UiKit.Wrapped("", (int)(36 * k), UiKit.Ink);
+        _text.VerticalAlignment = VerticalAlignment.Top;
+        UiKit.Place(_text, textR.Position.X, textR.Position.Y, textR.Size.X, textR.Size.Y);
+        AddChild(_text);
+
+        var handTex = V52.Tex("ui/hand.png");
+        _hand = new Painter
+        {
+            Paint = p =>
+            {
+                // hover = a little wiggle (no outline glow)
+                float rot = _handHover ? Mathf.Sin(p.Time * 18) * 0.12f : 0;
+                float bob = Mathf.Sin(p.Time * 5) * 5 * K;
+                p.DrawSetTransform(p.Size / 2 + new Vector2(bob, 0), rot, Vector2.One);
+                var r = new Rect2(-p.Size / 2, p.Size);
+                if (handTex != null) Art.DrawFit(p, handTex, r);
+                else p.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(-p.Size.X / 2, p.Size.Y * 0.25f), "▶", HorizontalAlignment.Center, p.Size.X, (int)(40 * K), UiKit.Accent);
+                p.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+            },
+            Animated = true, MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        var handR = In(1040, 365, 150, 60);
+        UiKit.Place(_hand, handR.Position.X, handR.Position.Y, handR.Size.X, handR.Size.Y);
+        _hand.MouseEntered += () => _handHover = true;
+        _hand.MouseExited += () => _handHover = false;
+        _hand.GuiInput += ev => { if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) OnAdvanceClick?.Invoke(); };
+        AddChild(_hand);
+    }
+
+    public bool ShowHand { get => _hand.Visible; set => _hand.Visible = value; }
+
+    /// <summary>Shows a line. <paramref name="speaker"/> "" = no name tab text; "player" tints the tab.</summary>
+    public void Set(string speaker, string text, bool action = false)
+    {
+        string name = action || speaker == "" ? "" : G.T("speaker." + speaker);
+        _name.Text = name;
+        _name.Visible = name != "";
+        PlayerSpeaking = speaker == "player" && !action;
+        _text.Text = text;
+        _text.AddThemeColorOverride("font_color", action ? UiKit.InkDim : UiKit.Ink);
+        _text.HorizontalAlignment = action ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        QueueRedraw();
+    }
+
+    /// <summary>Tutorial heading (no story speaker): the name tab shows this text instead.</summary>
+    public void SetTitle(string title, string text)
+    {
+        Set("", text);
+        _name.Text = title;
+        _name.Visible = title != "";
+    }
+
+    public override void _Draw()
+    {
+        if (_tex == null)
+        {
+            Art.Fill(this, Art.RoundRect(0, 60 * K, Size.X, Size.Y, 24), new Color(UiKit.Panel, 0.97f), UiKit.Frame, 3);
+            return;
+        }
+        DrawTextureRect(_tex, new Rect2(Vector2.Zero, Size), false);
+        if (PlayerSpeaking) DrawTextureRectRegion(_tex, new Rect2(TabSrc.Position * K, TabSrc.Size * K), TabSrc, PlayerTint);
+    }
+}

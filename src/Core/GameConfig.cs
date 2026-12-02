@@ -1,4 +1,4 @@
-﻿namespace Zinder.Core;
+namespace Zinder.Core;
 
 /// <summary>
 /// Global tunables (GDD II.J, II.I, II.C). Per-level values live in <see cref="Levels"/> (one data record per level).
@@ -16,6 +16,9 @@ public static class GameConfig
     public static int? StreakTarget { get; set; }
     public static int? ChaosThreshold { get; set; }
     public static double? MarkerSpeedCmPerSec { get; set; }
+    public static double? ZoneHalfCm { get; set; }
+    /// <summary>L3 tutorial slow practice speed.</summary>
+    public static double TutorialSlowCmPerSec { get; set; } = 40;
 
     // ---- Flesh (GDD II.J) ----
     public static int FleshPerCorrect { get; set; } = 2;
@@ -65,6 +68,8 @@ public static class GameConfig
         StreakTarget = null;
         ChaosThreshold = null;
         MarkerSpeedCmPerSec = null;
+        ZoneHalfCm = null;
+        TutorialSlowCmPerSec = 40;
         FleshPerCorrect = 2;
         FleshPerWrong = 1;
         FleshPerArchive = 10;

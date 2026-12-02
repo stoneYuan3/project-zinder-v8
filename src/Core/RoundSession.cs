@@ -286,7 +286,7 @@ public sealed class RoundSession
         LastMeasurement = m;
         ResolveCurrent();
         Log("measure_release", ("card", card.Serial), ("measured", Math.Round(m.MeasuredCm, 2)),
-            ("measured_band", m.MeasuredBand), ("true_band", m.TrueBand), ("true_cm", m.TrueCm));
+            ("zone_min", m.ZoneMin), ("zone_max", m.ZoneMax), ("true_cm", m.TrueCm));
         Log("system_judgment", ("direction", m.FiledDir.ToString()));
         if (m.Correct)
         {

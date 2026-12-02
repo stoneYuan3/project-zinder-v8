@@ -4,33 +4,32 @@ using Zinder.Core;
 namespace Zinder.Game;
 
 /// <summary>
-/// Story dialogue (CDD V5.2 II.N). One line at a time; only the current speaker is shown (centred, full art), with
-/// the name tab and the dialog box below. Player lines keep the previous character or prop on screen. A line with a
-/// prop shows it in the prop display frame (the pinned note) instead of the portrait. Mouse click, the hand continue
-/// arrow, Enter or Space advances; Skip ends the whole sequence. No gameplay timers run here. The input that advances
-/// the last line is swallowed so it never leaks into gameplay.
+/// Story dialogue (CDD V5.2 II.N). One line at a time; only the current speaker is shown, half-body behind the front
+/// desk (room layer, character, desk layer), with the name tab and the dialog box below. A player line keeps the
+/// previous character on screen, dimmed, and tints the name tab. A line with a prop shows it in the prop display frame
+/// instead of the portrait. Mouse click, the hand arrow, Enter or Space advances; Skip ends the sequence. The input
+/// that advances the last line is swallowed so it never leaks into gameplay.
 /// </summary>
 public partial class DialogueOverlay : Control
 {
     static GameRoot G => GameRoot.I;
     static readonly HashSet<string> Portraits = new() { "morta", "zombella", "calla", "mortimer", "edgar", "maggie" };
 
-    // dialog box art (assets/v52/ui/dialog_box.png, 1318 x 480) placed at BoxPos with scale BoxK
     static readonly Vector2 BoxPos = new(250, 560);
     const float BoxK = 1.07f;
-    static Rect2 InBox(float x, float y, float w, float h) => new(BoxPos + new Vector2(x, y) * BoxK, new Vector2(w, h) * BoxK);
     static readonly Rect2 NoteRect = new(520, 40, 880, 678);
 
     private NpcView _npc = null!;
-    private Painter _prop = null!, _box = null!, _hand = null!;
-    private Label _name = null!, _text = null!, _caption = null!;
+    private Painter _prop = null!;
+    private DialogBoxView _box = null!;
+    private Control _room = null!, _desk = null!;
+    private Label _caption = null!;
     private Button _skip = null!;
     private ColorRect _dim = null!;
 
     private TaskCompletionSource<bool>? _advanceTcs;   // true = skip
     private ulong _shownAt;
     private string? _propId;
-    private bool _handHover;
 
     /// <summary>Stage cues embedded in story lines ("doorbell", "stamp", "caption:key", ...).</summary>
     public Action<string>? OnCue;
@@ -38,70 +37,48 @@ public partial class DialogueOverlay : Control
     public StoryLine? Current { get; private set; }
     public string? CurrentProp => _propId;
     public bool Active => _advanceTcs != null;
-    /// <summary>Staff-room scenes already show the speaker full-size behind the box: no centred portrait then.</summary>
+    /// <summary>Staff-room scenes already show the speaker full-size: no portrait and no office layers then.</summary>
     public bool HidePortraits { get; set; }
+
+    /// <summary>The front-desk layers (room behind, desk in front of the character), shared with story interactions.</summary>
+    public static Control OfficeRoom() => UiKit.Place(new TextureRect
+    {
+        Texture = V52.Tex("bg/office_room.png") ?? V52.Tex("bg/office.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
+    }, 0, 0, 1920, 1080);
+
+    public static Control OfficeDesk() => UiKit.Place(new TextureRect
+    {
+        Texture = V52.Tex("bg/office_desk.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
+    }, 0, 675, 1920, 405);
+
+    /// <summary>Character rect: large and bottom-anchored so the desk (from y 675) hides the lower body.</summary>
+    public static readonly Rect2 HalfBody = new(510, 30, 900, 1150);
 
     public override void _Ready()
     {
         Size = new Vector2(1920, 1080);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        _dim = new ColorRect { Color = new Color(0, 0, 0, 0.3f), MouseFilter = MouseFilterEnum.Ignore };
+        _room = OfficeRoom();
+        AddChild(_room);
+        _dim = new ColorRect { Color = new Color(0, 0, 0, 0.15f), MouseFilter = MouseFilterEnum.Ignore };
         UiKit.Place(_dim, 0, 0, 1920, 1080);
         AddChild(_dim);
 
         _npc = new NpcView { Framed = false, ShowName = false };
-        UiKit.Place(_npc, 560, 30, 800, 760);
+        UiKit.Place(_npc, HalfBody.Position.X, HalfBody.Position.Y, HalfBody.Size.X, HalfBody.Size.Y);
         AddChild(_npc);
+        _desk = OfficeDesk();
+        AddChild(_desk);
         _prop = new Painter { Paint = PaintProp, Animated = true, Visible = false };
         UiKit.Place(_prop, 0, 0, 1920, 1080);
         AddChild(_prop);
 
-        var boxTex = V52.Tex("ui/dialog_box.png");
-        _box = new Painter
-        {
-            Paint = p =>
-            {
-                if (boxTex != null) p.DrawTextureRect(boxTex, new Rect2(BoxPos, boxTex.GetSize() * BoxK), false);
-                else Art.Fill(p, Art.RoundRect(160, 800, 1760, 1050, 24), new Color(UiKit.Panel, 0.97f), UiKit.Frame, 3);
-            },
-        };
-        UiKit.Place(_box, 0, 0, 1920, 1080);
+        _box = new DialogBoxView(BoxK) { OnAdvanceClick = TryAdvance };
+        _box.Position = BoxPos;
         AddChild(_box);
-
-        var nameR = InBox(262, 80, 320, 100);
-        _name = UiKit.Label("", 38, Colors.White, HorizontalAlignment.Center, bold: true);
-        _name.AddThemeConstantOverride("outline_size", 8);
-        _name.AddThemeColorOverride("font_outline_color", new Color(0.1f, 0.04f, 0.1f));
-        UiKit.Place(_name, nameR.Position.X, nameR.Position.Y, nameR.Size.X, nameR.Size.Y);
-        AddChild(_name);
-        var textR = InBox(270, 205, 960, 185);
-        _text = UiKit.Wrapped("", 36, UiKit.Ink);
-        _text.VerticalAlignment = VerticalAlignment.Top;
-        UiKit.Place(_text, textR.Position.X, textR.Position.Y, textR.Size.X, textR.Size.Y);
-        AddChild(_text);
-
-        // the hand continue arrow (CDD III.C1 / fig. 8): visible when the line can advance; glows on hover
-        var handTex = V52.Tex("ui/hand.png");
-        _hand = new Painter
-        {
-            Paint = p =>
-            {
-                float bob = Mathf.Sin(p.Time * 5) * 6;
-                var r = new Rect2(new Vector2(bob, 0), p.Size);
-                if (_handHover) p.DrawRect(new Rect2(Vector2.Zero, p.Size).Grow(4), new Color(0.83f, 0.93f, 0.2f, 0.45f), false, 4);
-                if (handTex != null) Art.DrawFit(p, handTex, r, _handHover ? new Color(1.25f, 1.25f, 1.1f) : Colors.White);
-                else p.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, p.Size.Y * 0.75f), "▶", HorizontalAlignment.Center, p.Size.X, 40, UiKit.Accent);
-            },
-            Animated = true, MouseFilter = MouseFilterEnum.Stop,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        var handR = InBox(1040, 365, 150, 60);
-        UiKit.Place(_hand, handR.Position.X, handR.Position.Y, handR.Size.X, handR.Size.Y);
-        _hand.MouseEntered += () => _handHover = true;
-        _hand.MouseExited += () => _handHover = false;
-        _hand.GuiInput += ev => { if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) TryAdvance(); };
-        AddChild(_hand);
 
         _caption = UiKit.Label("", 72, UiKit.Ink, HorizontalAlignment.Center, bold: true);
         UiKit.Place(_caption, 0, 300, 1920, 200);
@@ -112,7 +89,6 @@ public partial class DialogueOverlay : Control
         UiKit.Place(_skip, 1670, 20, 220, 74);
         AddChild(_skip);
     }
-
     public override void _GuiInput(InputEvent ev)
     {
         if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) TryAdvance();
@@ -195,9 +171,12 @@ public partial class DialogueOverlay : Control
             _dim.Color = new Color(0, 0, 0, 0.3f);
         }
 
+        _room.Visible = _desk.Visible = !HidePortraits;
         if (line.Prop != null) _propId = line.Prop;
         else if (Portraits.Contains(line.Speaker)) _propId = null;   // a character speaking without a prop takes the stage
         _prop.Visible = _propId != null;
+        // the player's line: the character being spoken to stays, dimmed
+        _npc.Modulate = line.Speaker == "player" ? new Color(0.45f, 0.45f, 0.5f) : Colors.White;
         if (Portraits.Contains(line.Speaker))
         {
             _npc.Mood = line.Mood ?? "neutral";
@@ -205,12 +184,7 @@ public partial class DialogueOverlay : Control
         }
         _npc.Visible = _propId == null && !_caption.Visible && !HidePortraits;
 
-        string name = line.IsAction ? "" : G.T("speaker." + line.Speaker);
-        _name.Text = name;
-        _name.Visible = name != "";
-        _text.Text = line.IsAction ? line.Text(G.Lang) : line.Text(G.Lang);
-        _text.AddThemeColorOverride("font_color", line.IsAction ? UiKit.InkDim : UiKit.Ink);
-        _text.HorizontalAlignment = line.IsAction ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _box.Set(line.Speaker, line.Text(G.Lang), line.IsAction);
     }
 
     // ------------------------------------------------------------------ prop display frame

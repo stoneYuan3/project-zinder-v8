@@ -35,8 +35,9 @@ public partial class StoryInteraction : Control
     public Rect2 DevTarget => _target;
     public bool IsDrag => _kind is "xylophone" or "nameplate";
 
-    static readonly Rect2 ClientCentre = new(560, 30, 800, 760);
-    static readonly Rect2 ClientLeft = new(80, 60, 700, 760);
+    static readonly Rect2 ClientCentre = DialogueOverlay.HalfBody;
+    static readonly Rect2 ClientLeft = new(40, 30, 840, 1150);
+    static readonly Vector2 FaceCentre = new(840, 360);
     static readonly Rect2 Lid = new(1240, 90, 520, 780);
     static readonly Rect2 NoteRect = new(520, 60, 880, 678);
 
@@ -45,10 +46,12 @@ public partial class StoryInteraction : Control
         Size = new Vector2(1920, 1080);
         MouseFilter = MouseFilterEnum.Stop;
         Visible = false;
-        AddChild(UiKit.Place(new ColorRect { Color = new Color(0, 0, 0, 0.25f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
+        AddChild(DialogueOverlay.OfficeRoom());
+        AddChild(UiKit.Place(new ColorRect { Color = new Color(0, 0, 0, 0.12f), MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080));
         _client = new NpcView { Framed = false, ShowName = false };
         UiKit.Place(_client, ClientCentre.Position.X, ClientCentre.Position.Y, ClientCentre.Size.X, ClientCentre.Size.Y);
         AddChild(_client);
+        AddChild(DialogueOverlay.OfficeDesk());   // the desk hides the client's lower body
         _art = new Painter { Paint = Paint, Animated = true };
         UiKit.Place(_art, 0, 0, 1920, 1080);
         AddChild(_art);
@@ -72,6 +75,7 @@ public partial class StoryInteraction : Control
         _done = _dragging = _flipped = false;
         _clicks = 0;
         _lit = -1;
+        _hankies.Clear();
         _client.Npc = kind is "door" or "photo" or "tape" or "postcard" ? "" : clientId;
         _client.Mood = kind == "handkerchief" ? "cry" : "neutral";
         var cr = kind is "nameplate" or "nail" ? ClientLeft : ClientCentre;
@@ -87,7 +91,7 @@ public partial class StoryInteraction : Control
                 break;
             case "handkerchief":
                 _clicksNeeded = 3;
-                _clickRect = new Rect2(800, 800, 320, 200);
+                _clickRect = new Rect2(1180, 800, 320, 200);   // on the desk, right of Zombella
                 break;
             case "nail":
                 _clicksNeeded = 3;
@@ -166,13 +170,17 @@ public partial class StoryInteraction : Control
         _ => _clickRect.HasPoint(p),
     };
 
+    // handkerchiefs in flight: start time of each throw
+    private readonly List<float> _hankies = new();
+
     private void Click()
     {
         _clicks++;
         _clickAt = _now;
+        if (_kind == "handkerchief") _hankies.Add(_now);
         G.Sfx.Play(_kind switch { "handkerchief" => SfxEvent.Wipe, "nail" => SfxEvent.Hammer, "tape" => SfxEvent.Duet, _ => SfxEvent.Interaction });
         if (_kind is "photo" or "postcard") _flipped = true;
-        if (_clicks >= _clicksNeeded) _ = Finish(_kind == "tape" ? 1.8 : 0.6);
+        if (_clicks >= _clicksNeeded) _ = Finish(_kind switch { "tape" => 1.8, "handkerchief" => 1.3, "door" => 1.0, _ => 0.6 });
     }
 
     private async Task Finish(double hold)
@@ -211,29 +219,64 @@ public partial class StoryInteraction : Control
     {
         var bold = G.Theme.GetFont("bold", "Fonts");
         float sinceClick = _now - _clickAt;
-        Color Glow(bool on) => on && !_done ? new Color(0.83f, 0.93f, 0.2f, 0.6f + 0.4f * Mathf.Sin(_now * 6)) : new Color(0, 0, 0, 0);
+        // hover = a small wiggle (no outline glow)
+        float Wig(bool on) => on && !_done ? Mathf.Sin(_now * 18) * 0.08f : 0f;
+        void Wiggle(Rect2 r, bool on) => p.DrawSetTransform(r.GetCenter(), Wig(on), Vector2.One);
+        Rect2 Local(Rect2 r) => new(-r.Size / 2, r.Size);
+        void Reset() => p.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         switch (_kind)
         {
             case "door":
             {
-                // the veil caught in the door gap; each click pulls more of it through
-                float pulled = Mathf.Min(1, (_clicks + Mathf.Clamp(sinceClick / 0.2f, 0, 1) * (_clicks > 0 ? 0 : 0)) / 3f);
-                var top = new Vector2(960, 300);
-                float len = 160 + 380 * pulled;
-                var veil = new[] { top + new Vector2(-14, 0), top + new Vector2(14, 0), top + new Vector2(70 + 60 * pulled, len), top + new Vector2(-50 - 60 * pulled, len) };
-                p.DrawColoredPolygon(veil, new Color(0.15f, 0.05f, 0.08f, 0.85f));
-                p.DrawPolyline(veil.Append(veil[0]).ToArray(), new Color(0.55f, 0.1f, 0.2f), 4, true);
-                if (_hover || !_done) p.DrawRect(_clickRect, Glow(_hover), false, 6);
+                // a lace veil caught in the gap: it sways; each click tugs more of it through; the last one pulls it free
+                float pulled = Mathf.Min(1, _clicks / 3f);
+                float tug = _now - _clickAt < 0.25f ? Mathf.Sin((_now - _clickAt) / 0.25f * Mathf.Pi) * 30 : 0;
+                float free = _clicks >= _clicksNeeded ? Mathf.Clamp((_now - _clickAt) / 0.7f, 0, 1) : 0;
+                var top = new Vector2(960, 260 + free * 520);
+                float len = 120 + 300 * pulled + tug, sway = Mathf.Sin(_now * 2.4f) * 22 + Wig(_hover) * 300;
+                var pts = new List<Vector2>();
+                for (int i = 0; i <= 12; i++)
+                {
+                    float t = i / 12f, w = 14 + 90 * t * (0.4f + pulled);
+                    pts.Add(top + new Vector2(-w + Mathf.Sin(t * 3 + _now * 3) * sway * t, len * t));
+                }
+                for (int i = 12; i >= 0; i--)
+                {
+                    float t = i / 12f, w = 14 + 90 * t * (0.4f + pulled);
+                    pts.Add(top + new Vector2(w + Mathf.Sin(t * 3 + _now * 3) * sway * t, len * t));
+                }
+                var arr = pts.ToArray();
+                p.DrawColoredPolygon(arr, new Color(0.35f, 0.04f, 0.12f, 0.82f));
+                p.DrawPolyline(arr.Append(arr[0]).ToArray(), new Color(0.12f, 0.02f, 0.05f), 4, true);
+                // lace scallops along the hem
+                var a = arr[12]; var b = arr[13];
+                for (int i = 0; i < 7; i++) p.DrawCircle(a.Lerp(b, (i + 0.5f) / 7f), 9, new Color(0.9f, 0.85f, 0.88f, 0.9f));
                 break;
             }
             case "handkerchief":
             {
                 var tex = V52.Prop("handkerchief");
-                float lift = sinceClick < 0.3f ? Mathf.Sin(sinceClick / 0.3f * Mathf.Pi) * 60 : 0;
-                var r = new Rect2(_clickRect.Position + new Vector2(0, -lift), _clickRect.Size);
-                if (tex != null) Art.DrawFit(p, tex, r);
-                else Art.DrawTissueBox(p, r, _hover);
-                if (_hover) p.DrawRect(r.Grow(8), Glow(true), false, 6);
+                // the folded pile on the desk (wiggles on hover)
+                if (_clicks < _clicksNeeded)
+                {
+                    Wiggle(_clickRect, _hover);
+                    if (tex != null) Art.DrawFit(p, tex, Local(_clickRect));
+                    else Art.DrawTissueBox(p, Local(_clickRect), false);
+                    Reset();
+                }
+                // each click: a hanky flies in an arc to Zombella's face and dabs there, then fades
+                foreach (float t0 in _hankies)
+                {
+                    float t = (_now - t0) / 0.5f;
+                    if (t > 2.2f) continue;
+                    float k = Mathf.Clamp(t, 0, 1);
+                    var pos = _clickRect.GetCenter().Lerp(FaceCentre, k) + new Vector2(0, -Mathf.Sin(k * Mathf.Pi) * 220);
+                    float rot = k < 1 ? k * 6f : Mathf.Sin((t - 1) * 14) * 0.35f;
+                    float alpha = t < 1.6f ? 1 : Mathf.Clamp(1 - (t - 1.6f) / 0.6f, 0, 1);
+                    p.DrawSetTransform(pos, rot, Vector2.One * (1 - 0.35f * k));
+                    if (tex != null) Art.DrawFit(p, tex, new Rect2(-110, -75, 220, 150), new Color(1, 1, 1, alpha));
+                    Reset();
+                }
                 break;
             }
             case "xylophone":
@@ -242,17 +285,17 @@ public partial class StoryInteraction : Control
                 if (xyl != null) Art.DrawFit(p, xyl, _target);
                 else Art.DrawXylophone(p, _target, _lit, _dragging);
                 if (_lit >= 0) p.DrawCircle(new Vector2(_target.Position.X + _target.Size.X * (0.18f + 0.21f * _lit), _target.Position.Y + 150), 46, new Color(1, 1, 0.6f, 0.45f));
-                if (_dragging) p.DrawRect(_target.Grow(10), Glow(true), false, 6);
+
                 var mallet = V52.Prop("mallet");
                 if (mallet != null)
                 {
                     var ms = mallet.GetSize() * (220f / mallet.GetSize().Y);
-                    p.DrawSetTransform(_propPos, _done ? -0.6f : 0, Vector2.One);
-                    p.DrawTextureRect(mallet, new Rect2(new Vector2(-ms.X / 2, -ms.X * 0.45f), ms), false, _hover && !_done ? new Color(1.2f, 1.2f, 1.1f) : Colors.White);
+                    p.DrawSetTransform(_propPos, (_done ? -0.6f : 0) + Wig(_hover && !_dragging), Vector2.One);
+                    p.DrawTextureRect(mallet, new Rect2(new Vector2(-ms.X / 2, -ms.X * 0.45f), ms), false);
                     p.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
                 }
                 else Art.DrawMallet(p, _propPos, _done ? -0.6f : 0, _hover && !_done);
-                if (_hover && !_done) p.DrawCircle(_propPos, 58, new Color(0.83f, 0.93f, 0.2f, 0.25f));
+
                 break;
             }
             case "nameplate":
@@ -262,13 +305,15 @@ public partial class StoryInteraction : Control
                 var lr = PropView.Fit(lid, Lid);
                 if (lid != null) p.DrawTextureRect(lid, lr, false);
                 else Art.DrawCoffin(p, Lid, _target, _done, _dragging);
-                if (_kind == "nameplate" && _dragging) p.DrawRect(_target.Grow(8), Glow(true), false, 6);
+
                 bool placed = _kind == "nail" || _done;
                 var plate = V52.Prop("nameplate");
                 var pr = placed ? _target : new Rect2(_propPos - new Vector2(120, 34), new Vector2(240, 68));
-                if (plate != null) p.DrawTextureRect(plate, pr, false, _hover && !placed ? new Color(1.2f, 1.2f, 1.1f) : Colors.White);
-                else Art.DrawNameplate(p, pr, _hover);
-                p.DrawString(bold, pr.Position + new Vector2(0, pr.Size.Y * 0.66f), G.T("prop.nameplate_text"), HorizontalAlignment.Center, pr.Size.X, 24, new Color(0.3f, 0.18f, 0.08f));
+                Wiggle(pr, _hover && !placed && !_dragging);
+                if (plate != null) p.DrawTextureRect(plate, Local(pr), false);
+                else Art.DrawNameplate(p, Local(pr), false);
+                p.DrawString(bold, Local(pr).Position + new Vector2(0, pr.Size.Y * 0.66f), G.T("prop.nameplate_text"), HorizontalAlignment.Center, pr.Size.X, 24, new Color(0.3f, 0.18f, 0.08f));
+                Reset();
                 if (_kind == "nail")
                 {
                     // the little door on the lid, then the nail being driven in
@@ -278,9 +323,10 @@ public partial class StoryInteraction : Control
                     var nail = V52.Prop("nail");
                     float sink = Mathf.Min(_clicks, 3) * 22 + (sinceClick < 0.12f ? 8 : 0);
                     var nr = new Rect2(_clickRect.Position + new Vector2(0, sink), _clickRect.Size);
-                    if (nail != null) Art.DrawFit(p, nail, nr);
-                    else p.DrawRect(nr, new Color(0.6f, 0.6f, 0.65f));
-                    if (_hover) p.DrawRect(_clickRect.Grow(8), Glow(true), false, 6);
+                    Wiggle(nr, _hover);
+                    if (nail != null) Art.DrawFit(p, nail, Local(nr));
+                    else p.DrawRect(Local(nr), new Color(0.6f, 0.6f, 0.65f));
+                    Reset();
                 }
                 break;
             }
@@ -296,7 +342,9 @@ public partial class StoryInteraction : Control
                     "postcard" => _flipped ? "postcard_back" : "postcard_front",
                     _ => "tape",
                 };
-                PropView.Draw(p, id, inner);
+                Wiggle(inner, _hover);
+                PropView.Draw(p, id, Local(inner));
+                Reset();
                 if (_kind == "tape" && _clicks > 0)
                 {
                     for (int i = 0; i < 2; i++)
@@ -306,7 +354,6 @@ public partial class StoryInteraction : Control
                         p.DrawLine(c, c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 34, new Color(0.9f, 0.85f, 0.7f), 5);
                     }
                 }
-                if (_hover) p.DrawRect(NoteRect.Grow(6), Glow(true), false, 6);
                 break;
             }
         }

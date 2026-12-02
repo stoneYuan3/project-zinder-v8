@@ -1,8 +1,8 @@
 namespace Zinder.Core;
 
-/// <summary>Result of one Level 3 measurement (logged as separate fields, CDD II.E).
-/// Bands are 1-based; 0 = outside every band (below the first edge or at / above the last).</summary>
-public readonly record struct Measurement(double MeasuredCm, int TrueCm, int MeasuredBand, int TrueBand, SwipeDir FiledDir, bool Correct);
+/// <summary>Result of one Level 3 measurement (logged as separate fields). The zone is the candidate's true skull
+/// height ± <see cref="LevelDef.ZoneHalfCm"/> (v8.3 sweep: the zone follows the candidate, not the client).</summary>
+public readonly record struct Measurement(double MeasuredCm, int TrueCm, double ZoneMin, double ZoneMax, SwipeDir FiledDir, bool Correct);
 
 /// <summary>
 /// Band measuring (CDD V5.2 II.E) and the card geometry shared by the view and the tests, so the picture and the
@@ -31,11 +31,12 @@ public static class HeightRules
         return 0;
     }
 
-    /// <summary>Correct ⇔ the marker stopped in the same band as the candidate's true height. The card is always
-    /// filed by the true height.</summary>
+    /// <summary>Correct ⇔ the sweep stopped inside the zone (true height ± ZoneHalfCm, edges inclusive). The card is
+    /// always filed by the true height against the client's range.</summary>
     public static Measurement Judge(LevelDef level, int trueCm, double measuredCm)
     {
-        int mb = BandOf(level, measuredCm), tb = BandOf(level, trueCm);
-        return new Measurement(measuredCm, trueCm, mb, tb, level.AnswerForHeight(trueCm).ToDir(), mb != 0 && mb == tb);
+        double lo = trueCm - level.ZoneHalfCm, hi = trueCm + level.ZoneHalfCm;
+        bool ok = measuredCm >= lo - 1e-6 && measuredCm <= hi + 1e-6;
+        return new Measurement(measuredCm, trueCm, lo, hi, level.AnswerForHeight(trueCm).ToDir(), ok);
     }
 }
