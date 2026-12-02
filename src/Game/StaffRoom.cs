@@ -25,6 +25,7 @@ public partial class StaffRoom : Control
     private int _index;
     private bool _sliding, _interactive;
     private string? _flash;
+    private (StaffId id, int level)? _justUpgraded;
     private Vector2? _dragFrom;
     private float _toastLeft;
     private string? _highlight;   // "edgar" / "maggie": recruit tutorial highlight on the portrait and ability text
@@ -57,6 +58,15 @@ public partial class StaffRoom : Control
         var t = ImageTexture.CreateFromImage(img);
         GreyCache[tex] = t;
         return t;
+    }
+
+    /// <summary>A staff member's head crop from their full-body art (portrait frames, results NEW!). Null without art.</summary>
+    public static Texture2D? Head(string key, bool grey = false)
+    {
+        if (V52.Character(key) is not { } tex) return null;
+        var ts = tex.GetSize();
+        var region = new Rect2(ts.X * 0.22f, ts.Y * 0.02f, ts.X * 0.56f, ts.X * 0.56f * 1.15f);
+        return grey ? GreyHead(tex, region) : new AtlasTexture { Atlas = tex, Region = region };
     }
 
     public override void _Ready()
@@ -279,33 +289,48 @@ public partial class StaffRoom : Control
         if (folderTex != null) _scene.AddChild(UiKit.Place(new TextureRect { Texture = folderTex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Stop }, folderR.Position.X, folderR.Position.Y, folderR.Size.X, folderR.Size.Y));
         else _scene.AddChild(UiKit.Place(new Panel { MouseFilter = MouseFilterEnum.Ignore }, folderR.Position.X, folderR.Position.Y, folderR.Size.X, folderR.Size.Y));
         var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        col.AddThemeConstantOverride("separation", 14);
+        col.AddThemeConstantOverride("separation", 10);
         UiKit.Place(col, folderR.Position.X + 60, folderR.Position.Y + 96, folderR.Size.X - 120, folderR.Size.Y - 120);
         _scene.AddChild(col);
         var ink = UiKit.PhoneInk;
         // name + level badge on one row
         var head = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         head.AddThemeConstantOverride("separation", 28);
-        head.AddChild(UiKit.Label(G.T($"speaker.{key}"), 60, UiKit.Wine, bold: true));
+        head.AddChild(UiKit.Label(G.T($"speaker.{key}"), 52, UiKit.Wine, bold: true));
         var badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         badge.AddThemeStyleboxOverride("panel", UiKit.Box(UiKit.Wine, 16, Colors.White, 3, 18));
-        badge.AddChild(UiKit.Label(G.F("staff.level", lv, GameConfig.StaffMaxLevel), 48, Colors.White, bold: true));
+        badge.AddChild(UiKit.Label(G.F("staff.level", lv, GameConfig.StaffMaxLevel), 40, Colors.White, bold: true));
         head.AddChild(badge);
         col.AddChild(head);
         col.AddChild(Wrap(G.T($"staff.role_{key}"), 26, UiKit.PhoneDim));
-        // the current effect: big, on a lime highlight
-        var hl = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        // v8.5: one framed box per level (Lv1-Lv3). The current level has the highlight outline, the next and higher
+        // levels a grey frame. Right after an upgrade the new level's box flashes once, then settles as current.
         bool tutorialHighlight = _highlight == key;
-        hl.AddThemeStyleboxOverride("panel", UiKit.Box(new Color(0.83f, 0.93f, 0.2f, tutorialHighlight ? 0.95f : 0.7f), 12, tutorialHighlight ? UiKit.Wine : null, tutorialHighlight ? 4 : 0, 16));
-        hl.AddChild(Wrap(G.F("staff.current", Effect(id, Math.Max(1, lv))), 38, ink, bold: true));
-        col.AddChild(hl);
+        for (int n = 1; n <= GameConfig.StaffMaxLevel; n++)
+        {
+            bool isCurrent = n == Math.Max(1, lv), reached = n <= lv;
+            var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            var style = isCurrent
+                ? UiKit.Box(new Color(0.83f, 0.93f, 0.2f, tutorialHighlight ? 0.95f : 0.75f), 12, UiKit.Wine, 5, 14)
+                : UiKit.Box(new Color(1, 1, 1, reached ? 0.35f : 0.18f), 12, reached ? UiKit.PhoneDim : UiKit.Locked, 3, 14);
+            box.AddThemeStyleboxOverride("panel", style);
+            var text = Wrap(G.F("staff.lv_row", n, Effect(id, n)), isCurrent ? 32 : 28, isCurrent ? ink : reached ? UiKit.PhoneDim : UiKit.Locked, bold: isCurrent);
+            text.CustomMinimumSize = new Vector2(700, 0);
+            box.AddChild(text);
+            col.AddChild(box);
+            if (_justUpgraded is { } j && j.id == id && j.level == n && !G.ReduceMotion)
+            {
+                box.Modulate = new Color(2.2f, 2.2f, 1.6f);
+                box.CreateTween().TweenProperty(box, "modulate", Colors.White, GameConfig.UpgradeFlashSeconds);
+            }
+        }
+        _justUpgraded = null;
         if (lv < GameConfig.StaffMaxLevel)
         {
             int cost = Economy.NextCost(Save, id);
-            col.AddChild(Wrap(G.F("staff.next", Effect(id, lv + 1)), 30, UiKit.PhoneDim));
             var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             row.AddThemeConstantOverride("separation", 30);
-            var btn = UiKit.Button(G.T("staff.upgrade"), () => Upgrade(id), 38, new Vector2(400, 100));
+            var btn = UiKit.Button(G.T("staff.upgrade"), () => Upgrade(id), 36, new Vector2(360, 88));
             btn.Disabled = Save.Flesh < cost || !_interactive;
             row.AddChild(btn);
             DevUpgrade[id] = btn;
@@ -315,7 +340,7 @@ public partial class StaffRoom : Control
             row.AddChild(price);
             col.AddChild(row);
         }
-        else col.AddChild(UiKit.Label(G.T("staff.max"), 80, UiKit.GoodDark, HorizontalAlignment.Left, bold: true));
+        else col.AddChild(UiKit.Label(G.T("staff.max"), 60, UiKit.GoodDark, HorizontalAlignment.Left, bold: true));
         if (_flash != null) col.AddChild(UiKit.Label(_flash, 34, UiKit.GoodDark, bold: true));
         BuildFrames();
     }
@@ -324,7 +349,7 @@ public partial class StaffRoom : Control
     private void BuildFrames()
     {
         var polaroid = V52.Tex("ui/polaroid.png");
-        const float w = 140, h = 164, gap = 14, y = 50;
+        const float w = FrameW, h = FrameH, gap = 14, y = 50;
         float x0 = 1890 - 5 * w - 4 * gap;
         for (int i = 0; i < 5; i++)
         {
@@ -344,6 +369,8 @@ public partial class StaffRoom : Control
                 if (current) q.DrawRect(rr.Grow(3), UiKit.Accent, false, 4);
                 if (polaroid != null) q.DrawTextureRect(polaroid, rr, false);
                 else q.DrawRect(rr, new Color(0.85f, 0.85f, 0.85f));
+                // v8.5: every frame's inside (unlocked, locked or "?") is the floor's ink green
+                q.DrawRect(PhotoArea, UiKit.LoungeGreen);
                 if (!staff) q.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, q.Size.Y * 0.6f), "?", HorizontalAlignment.Center, q.Size.X, 70, new Color(0.83f, 0.93f, 0.2f));
             };
             frame.MouseEntered += () => hover = true;
@@ -352,16 +379,17 @@ public partial class StaffRoom : Control
             UiKit.Place(frame, r.Position.X, r.Position.Y, r.Size.X, r.Size.Y);
             frame.PivotOffset = r.Size / 2;
             _frames.AddChild(frame);
-            if (staff && V52.Character(Order[i] == StaffId.Edgar ? "edgar" : "maggie") is { } tex)
+            if (staff && Head(Order[i] == StaffId.Edgar ? "edgar" : "maggie", grey: !unlocked) is { } head)
             {
-                var ts = tex.GetSize();
-                var region = new Rect2(ts.X * 0.22f, ts.Y * 0.02f, ts.X * 0.56f, ts.X * 0.56f * 1.15f);
-                Texture2D head = unlocked ? new AtlasTexture { Atlas = tex, Region = region } : GreyHead(tex, region);
                 var pic = new TextureRect { Texture = head, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
-                frame.AddChild(UiKit.Place(pic, w * 0.12f, h * 0.08f, w * 0.76f, h * 0.7f));
+                frame.AddChild(UiKit.Place(pic, PhotoArea.Position.X, PhotoArea.Position.Y, PhotoArea.Size.X, PhotoArea.Size.Y));
             }
         }
     }
+
+    const float FrameW = 140, FrameH = 164;
+    /// <summary>The photo window inside a polaroid frame.</summary>
+    static readonly Rect2 PhotoArea = new(FrameW * 0.12f, FrameH * 0.08f, FrameW * 0.76f, FrameH * 0.7f);
 
     private static Label Wrap(string text, int size, Color color, bool bold = false)
     {
@@ -383,6 +411,7 @@ public partial class StaffRoom : Control
         {
             G.Persist();                         // save immediately
             G.Sfx.Play(SfxEvent.Upgrade);
+            _justUpgraded = (id, Economy.Level(Save, id));
             _flash = G.T("staff.upgraded");
             GetTree().CreateTimer(1.6).Timeout += () => { _flash = null; if (IsInsideTree() && Visible) Build(); };
         }

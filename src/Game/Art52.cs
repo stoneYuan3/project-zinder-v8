@@ -116,14 +116,6 @@ public static class V52
         ci.DrawSetTransformMatrix(Transform2D.Identity);
     }
 
-    public static void RingSocket(CanvasItem ci, Vector2 c, float rx, float ry, Color col, Transform2D xf)
-    {
-        ci.DrawSetTransformMatrix(xf);
-        var pts = Art.Ellipse(c, rx + 9, ry + 9, 28);
-        ci.DrawPolyline(pts.Append(pts[0]).ToArray(), col, 4, true);
-        ci.DrawSetTransformMatrix(Transform2D.Identity);
-    }
-
     // ------------------------------------------------------------------ L2: the X-ray as delivered (4 / 5 / 6 ribs)
 
     public static readonly Color XrayBg = new(20 / 255f, 30 / 255f, 56 / 255f);
@@ -144,28 +136,19 @@ public static class V52
     /// <summary>Bright-rib spots on the X-ray (fractions of the square image) in the order they appear with the count:
     /// 4 = both upper pairs, 5 adds lower-left, 6 adds lower-right.</summary>
     static readonly Vector2[] RibSpots = { new(0.29f, 0.42f), new(0.71f, 0.42f), new(0.29f, 0.555f), new(0.71f, 0.555f), new(0.28f, 0.69f), new(0.72f, 0.69f) };
-    static readonly Vector2[] NotRibSpots = { new(0.5f, 0.55f), new(0.69f, 0.48f) };   // spine, heart
 
     static Vector2 XrayPoint(Vector2 f) => XrayRect.Position + f * XrayRect.Size;
 
-    public static void RingRibs(CanvasItem ci, int count, bool ribs, bool others, Transform2D xf)
+    public static int RibCount => RibSpots.Length;
+    /// <summary>The bright rib with a clear crack on every delivered X-ray (lower left), for TUT202.</summary>
+    public const int CrackedRib = 4;
+    public static bool RibIsLeft(int i) => RibSpots[Math.Clamp(i, 0, RibSpots.Length - 1)].X < 0.5f;
+
+    /// <summary>Card-local centre and radii of bright rib <paramref name="i"/> (tutorial spotlight).</summary>
+    public static (Vector2 c, float rx, float ry) RibSpot(int i)
     {
-        ci.DrawSetTransformMatrix(xf);
         float w = XrayRect.Size.X;
-        if (ribs)
-            for (int i = 0; i < Math.Min(count, RibSpots.Length); i++)
-            {
-                var pts = Art.Ellipse(XrayPoint(RibSpots[i]), w * 0.19f, w * 0.05f, 28);
-                ci.DrawPolyline(pts.Append(pts[0]).ToArray(), Art.HighlightColor, 4, true);
-            }
-        if (others)
-        {
-            var spine = Art.Ellipse(XrayPoint(NotRibSpots[0]), w * 0.06f, w * 0.4f, 28);
-            ci.DrawPolyline(spine.Append(spine[0]).ToArray(), UiKit.Bad, 4, true);
-            var heart = Art.Ellipse(XrayPoint(NotRibSpots[1]), w * 0.1f, w * 0.14f, 28);
-            ci.DrawPolyline(heart.Append(heart[0]).ToArray(), UiKit.Bad, 4, true);
-        }
-        ci.DrawSetTransformMatrix(Transform2D.Identity);
+        return (XrayPoint(RibSpots[Math.Clamp(i, 0, RibSpots.Length - 1)]), w * 0.19f, w * 0.05f);
     }
 
     // ------------------------------------------------------------------ L3: full-body candidates + tombstone column
@@ -277,6 +260,12 @@ public static class V52
         "nail" => Tex("prop/nail.png"),
         "coffin_sketch" => Tex("prop/coffin_sketch.png"),
         "ring" => Tex("prop/ring.png"),
+        // v8.5 batch (transparent, no words; text is laid over by PropView)
+        "reject_card" => Tex("prop/rejected_card.png"),
+        "invitation" => Tex("prop/invitation.png"),
+        "tuning_fork" => Tex("prop/rib_tuning_fork.png"),
+        "notice" => Tex("prop/cemetery_notice.png"),
+        "photo_back" => Tex("prop/photo_back.png"),
         "postcard_front" => Tex("prop/postcard_front.png"),
         "s1" or "s2" or "s3" => Character(id),
         "folder4" => Tex("ui/folder_special.png"),

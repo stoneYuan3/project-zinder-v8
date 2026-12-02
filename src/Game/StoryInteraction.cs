@@ -209,6 +209,11 @@ public partial class StoryInteraction : Control
             // END15 laid out by the UI inside the blank back (no dialog box)
             _cardText.Text = _clicks == 1 ? G.Story.Line("END15")?.Text(G.Lang) ?? "" : "";
             _cardText.Visible = _clicks == 1;
+            // v8.5: shrink until the whole note fits on the card (never cut off, zh or en)
+            var font = _cardText.GetThemeFont("font");
+            int size = 34;
+            while (size > 18 && font.GetMultilineStringSize(_cardText.Text, HorizontalAlignment.Left, _cardText.Size.X, size).Y > _cardText.Size.Y) size -= 2;
+            _cardText.AddThemeFontSizeOverride("font_size", size);
             _hint.Text = _clicks == 1 ? G.T("tut.postcard_continue") : "";
         }
         if (_clicks >= _clicksNeeded) _ = Finish(_kind switch { "tape" => 1.8, "handkerchief" => 1.3, "door" => 1.0, "postcard" => 0.05, _ => 0.6 });

@@ -1,6 +1,13 @@
-# ZINDER: Still Dying to Meet You (v8.4)
+# ZINDER: Still Dying to Meet You (v8.5)
 
-**v8.4 implements `ZINDER 程序修改提示词（2026-12-01）.md`.** Exception: L3 measuring stays on W / ↑ (user decision), not Space.
+**v8.5 implements `v8.5-doc/ZINDER_programmer_prompt_2026-12-02.md` + `ZINDER_dialogue_2026-12-02.csv`** (A–I).
+- **L3 measuring (replaces the v8.4 sweep below):** the line moves on its own at 55 cm/s (Rush Order ×1.15 ≈ 63), starting 30–90 cm from the zone and heading for it, and bounces off 0 / 220. One W / ↑ press judges by position (edges inclusive); first press only; 3 s timeout. Zone height per card: 16 / 18 / 20 / 22 / 24 cm (tutorial 20). Tutorial 35 / 55 cm/s. All in the L3 `LevelDef`. Each card logs start, direction, zone, press height and result.
+- **L2 stays at 5 ribs** (user decision 2026-12-02): the CSV's "four ribs" is shown as "five" (L2OPEN10); there is no 3-rib X-ray.
+- **Tutorials:** no frames, rings or circles; spotlights (oval holes for eyes / ribs) and one-shot highlight text. L1: TUT104 → TUT104C → chaos demo with TUT106A → TUT108.
+- **Text:** `data/story.json` is generated from the CSV (quotes stripped). Lines not in the CSV (INTRO00 caption, STAFF01, EDGAR_START, ARCH_TIMEOUT, TUT306A, …) are gone.
+- **Assets added:** Creepster font + OFL (`assets/fonts/creepster/`), `assets/ui/flesh.png`, 5 prop PNGs in `assets/v52/prop/`.
+
+**v8.4 implemented `ZINDER 程序修改提示词（2026-12-01）.md`.** Exception: L3 measuring stays on W / ↑ (user decision), not Space.
 
 **Rules**
 - **L1:** only the 4 face sockets count; the white oval under the mouth is painted over with skin colour.

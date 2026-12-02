@@ -69,6 +69,7 @@ public partial class MainScene : Control
     public Dictionary<AfterResult, Button> ResultButtons { get; } = new();
     public bool ResultsOpen => _resultsTcs != null;
     public bool ResultsShowNew { get; private set; }
+    public string? ResultsNewPortrait { get; private set; }
     public bool PermanentSign => _permanentSign;
     public bool SignOpen { get; private set; }
     public int RunsStarted { get; private set; }
@@ -124,52 +125,64 @@ public partial class MainScene : Control
     {
         _title = UiKit.Place(new Control { MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 1920, 1080);
         AddChild(_title);
-        _logo = UiKit.Label("", 190, new Color(0.96f, 0.36f, 0.6f), HorizontalAlignment.Left, bold: true);
+        _logo = UiKit.Label("", 190, new Color(0.96f, 0.36f, 0.6f), HorizontalAlignment.Center, bold: true);
         _logo.AddThemeConstantOverride("outline_size", 14);
         _logo.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.04f, 0.16f));
-        UiKit.Place(_logo, 110, 20, 900, 220);
         _title.AddChild(_logo);
+        // v8.5: logo, tagline, the four tape buttons and the dev button form one column, centred vertically on the screen
+        // (the gap between the tagline and the buttons is kept small)
+        const float taglineH = 60, gapToButtons = 12, btnH = 120, btnGap = 20, gapToChoose = 40, chooseH = 74;
+        float logoH = 200, logoW = 0;
+        AtlasTexture? logoArt = null;
         // v8.4: the artist's ZINDER logo replaces the text title (never both). The PNG has a wide transparent margin,
         // so only its visible area is drawn, scaled with its aspect kept; the file itself is untouched.
         if (V52.Tex("ui/logo.png") is { } logoTex)
         {
             var used = logoTex.GetImage()?.GetUsedRect() ?? new Rect2I(0, 0, logoTex.GetWidth(), logoTex.GetHeight());
+            logoArt = new AtlasTexture { Atlas = logoTex, Region = new Rect2(used.Position, used.Size) };
+            logoW = logoH * used.Size.X / Mathf.Max(1, used.Size.Y);
+            if (logoW > 640) { logoH *= 640 / logoW; logoW = 640; }
+        }
+        float total = logoH + 4 + taglineH + gapToButtons + 4 * btnH + 3 * btnGap + gapToChoose + chooseH;
+        float top = (1080 - total) / 2;
+        if (logoArt != null)
+        {
             var logo = new TextureRect
             {
-                Texture = new AtlasTexture { Atlas = logoTex, Region = new Rect2(used.Position, used.Size) },
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect,
+                Texture = logoArt, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect,
                 MouseFilter = MouseFilterEnum.Ignore,
             };
-            // v8.5: logo + tagline form one group centred on the button column; the tagline spans the logo's width
-            float h = 200, w = h * used.Size.X / Mathf.Max(1, used.Size.Y);
-            if (w > 640) { h *= 640 / w; w = 640; }
-            _logoW = w;
-            _title.AddChild(UiKit.Place(logo, ButtonsCx - w / 2, 14, w, h));
+            _logoW = logoW;
+            _title.AddChild(UiKit.Place(logo, ButtonsCx - logoW / 2, top, logoW, logoH));
             _logo.Visible = false;
-            _taglineY = 14 + h + 4;
         }
-        _tagline = UiKit.Label("", 40, new Color(0.83f, 0.93f, 0.2f), _logoW > 0 ? HorizontalAlignment.Center : HorizontalAlignment.Left, bold: true);
-        _tagline.AddThemeConstantOverride("outline_size", 8);
-        _tagline.AddThemeColorOverride("font_outline_color", new Color(0.12f, 0.04f, 0.16f));
-        if (_logoW > 0) UiKit.Place(_tagline, ButtonsCx - _logoW / 2 - 20, _taglineY, _logoW + 40, 70);
-        else UiKit.Place(_tagline, 130, 225, 800, 60);
+        else UiKit.Place(_logo, ButtonsCx - 450, top, 900, logoH);
+        _taglineY = top + logoH + 4;
+        // v8.5: Creepster (SIL OFL, assets/fonts/creepster/OFL.txt), corpse green with a dark ink-green outline
+        _tagline = UiKit.Label("", 40, TaglineColor, _logoW > 0 ? HorizontalAlignment.Center : HorizontalAlignment.Left);
+        if (GD.Load<FontFile>("res://assets/fonts/creepster/Creepster-Regular.ttf") is { } creepster)
+            _tagline.AddThemeFontOverride("font", creepster);
+        _tagline.AddThemeConstantOverride("outline_size", TaglineOutline);
+        _tagline.AddThemeColorOverride("font_outline_color", TaglineOutlineColor);
+        if (_logoW > 0) UiKit.Place(_tagline, ButtonsCx - _logoW / 2 - 20, _taglineY, _logoW + 40, taglineH);
+        else UiKit.Place(_tagline, ButtonsCx - 400, _taglineY, 800, taglineH);
         _title.AddChild(_tagline);
 
-        float y = 320;
+        float y = _taglineY + taglineH + gapToButtons;
         Button Add(Action a)
         {
-            var b = UiKit.Button("", a, 46, new Vector2(420, 120));
-            UiKit.Place(b, 240, y, 420, 120);
+            var b = UiKit.Button("", a, 46, new Vector2(420, btnH));
+            UiKit.Place(b, ButtonsCx - 210, y, 420, btnH);
             _title.AddChild(b);
-            y += 140;
+            y += btnH + btnGap;
             return b;
         }
         _new = Add(() => _ = NewGame());
         _load = Add(() => _ = LoadGame());
         _settings = Add(() => _ = TitleSettings());
         _quit = Add(() => GetTree().Quit());
-        _choose = UiKit.Button("", ShowLevelSelect, 26, new Vector2(300, 74));
-        UiKit.Place(_choose, 300, 900, 300, 74);
+        _choose = UiKit.Button("", ShowLevelSelect, 26, new Vector2(300, chooseH));
+        UiKit.Place(_choose, ButtonsCx - 150, y - btnGap + gapToChoose, 300, chooseH);
         _title.AddChild(_choose);
 
         _variant = UiKit.Label("", 20, new Color(1, 1, 1, 0.35f), HorizontalAlignment.Right);
@@ -275,6 +288,8 @@ public partial class MainScene : Control
     }
 
     const float ButtonsCx = 240 + 420 / 2f;   // centre of the title button column
+    static readonly Color TaglineColor = new("#9BCB3C"), TaglineOutlineColor = new("#1E3A2B");
+    const int TaglineOutline = 3;   // px, provisional (spec A)
     private float _logoW, _taglineY;
 
     /// <summary>Sizes the tagline font so the text is exactly as wide as the logo (any language).</summary>
@@ -284,9 +299,8 @@ public partial class MainScene : Control
         var font = _tagline.GetThemeFont("font");
         float tw = font.GetStringSize(_tagline.Text, HorizontalAlignment.Left, -1, 40).X;
         if (tw <= 0) return;
-        int size = Mathf.Clamp((int)(40 * _logoW / tw), 18, 90);
+        int size = Mathf.Clamp((int)(40 * _logoW / tw), 18, 64);   // capped so it stays inside its 70 px row above the buttons
         _tagline.AddThemeFontSizeOverride("font_size", size);
-        _tagline.AddThemeConstantOverride("outline_size", Mathf.Max(4, size / 5));
     }
 
     private void RefreshTexts()
@@ -379,6 +393,7 @@ public partial class MainScene : Control
             case "cough": G.Sfx.Play(SfxEvent.Cough); break;
             case "bark": G.Sfx.Play(SfxEvent.Bark); break;
             case "hum": _ = Hum(); break;
+            case "folder4_nudge": _dialogue.NudgeFourthFolder(); break;
             case "sign":
                 _permanentSign = true;
                 G.Sfx.Play(SfxEvent.SignSlap);
@@ -431,8 +446,10 @@ public partial class MainScene : Control
             HideAll();
             Room("office");
             _dialogue.ResetStage();
+            // v8.5: no scene caption; the folder stack sits on the desk until the player clicks it, then Morta appears
+            await _dialogue.WaitForFolderStack();
             await _dialogue.Play("intro");
-            // v8.4: after INTRO10 Morta turns guilty without a word, then the doorbell rings
+            // after INTRO11 Morta turns guilty without a word, then the doorbell rings
             await _dialogue.Beat("morta", "guilty", 0.5);
             G.Sfx.Play(SfxEvent.Doorbell);
             Save.IntroDone = true;
@@ -555,11 +572,7 @@ public partial class MainScene : Control
         _dialogue.StaffScene = true; _staff.SetDialogueMode(true);
         await _dialogue.Play("l1_join");
         Save.EdgarIntroSeen = true;
-        if (!Save.StaffRoomTutorialDone)
-        {
-            await _dialogue.Play("staffroom_tut");
-            Save.StaffRoomTutorialDone = true;
-        }
+        Save.StaffRoomTutorialDone = true;   // v8.5: the staff-room lesson is JOIN106 itself (STAFF01 is not in the script)
         _dialogue.StaffScene = false; _staff.SetDialogueMode(false);
         G.Persist();
         _staff.SetHighlight(null);
@@ -719,7 +732,6 @@ public partial class MainScene : Control
                 await _dialogue.Play("l3_win_b");
                 await _interaction.Run("nail", client);
                 await _dialogue.Play("l3_win_c");
-                if (firstClear) await _dialogue.Play("l3_post");
                 await _dialogue.Play("l3_stamp");
                 break;
         }
@@ -770,6 +782,7 @@ public partial class MainScene : Control
         _resultsTcs = tcs;
         ResultButtons.Clear();
         ResultsShowNew = rep.UnlockKeys.Count > 0;
+        ResultsNewPortrait = null;
 
         var board = new Color(39 / 255f, 32 / 255f, 79 / 255f);
         var paperInk = new Color(0.16f, 0.12f, 0.2f);
@@ -788,46 +801,67 @@ public partial class MainScene : Control
         L(G.T(r.Won ? "results.won" : "results.failed"), 84, r.Won ? UiKit.Gold : UiKit.Bad, 260, 290, 940, 100, bold: true);
         L(G.T($"level.{r.LevelNumber}.name"), 38, UiKit.Accent, 266, 392, 940, 54, bold: true);
         if (!r.Won) L(G.T("results.fail_line"), 32, UiKit.Ink, 266, 446, 940, 48);
-        string[] stats = r.Won
-            ? new[]
-            {
-                G.F("results.archived", r.ArchivedCount, r.ArchiveGoal),
-                G.F("results.accuracy", r.Accuracy * 100),
-                G.F("results.best_streak", r.BestStreak, r.StreakTarget),
-                G.F("results.attempts", r.ArchiveAttempts),
-                G.F("results.time_left", r.TimeLeft),
-                G.F("results.timeouts", r.Timeouts),
-            }
-            : new[]
-            {
-                G.F("results.archived", r.ArchivedCount, r.ArchiveGoal),
-                G.F("results.best_streak", r.BestStreak, r.StreakTarget),
-                G.F("results.kept", rep.Total),
-            };
+        // v8.5: each number is followed by its icon (folder, fire, heart, tombstone); no "Flesh kept" line
+        var folderIcon = UiKit.Trimmed(Art.Ui("archive_frame_filled.png"));
+        var fireIcon = UiKit.Trimmed(Art.Ui("combo_time_bar_fire.png"));
+        var heartIcon = UiKit.Trimmed(Art.Ui("time_icon.png"));
+        var stoneIcon = UiKit.Trimmed(V52.Tex("l3/tombstone.png"));
+        var stats = new List<(string text, Texture2D? icon)>
+        {
+            (G.F("results.archived", r.ArchivedCount, r.ArchiveGoal), folderIcon),
+        };
+        if (r.Won) stats.Add((G.F("results.accuracy", r.Accuracy * 100), stoneIcon));
+        stats.Add((G.F("results.best_streak", r.BestStreak, r.StreakTarget), fireIcon));
+        if (r.Won)
+        {
+            stats.Add((G.F("results.attempts", r.ArchiveAttempts), folderIcon));
+            stats.Add((G.F("results.time_left", r.TimeLeft), heartIcon));
+            stats.Add((G.F("results.timeouts", r.Timeouts), heartIcon));
+        }
         float sy = r.Won ? 480 : 520;
-        for (int i = 0; i < stats.Length; i++)
-            L(stats[i], 46, UiKit.Ink, 280 + (i % 2) * 440, sy + (i / 2) * 82, 430, 64, bold: i % 2 == 0 && i == 0);
+        for (int i = 0; i < stats.Count; i++)
+            _results.AddChild(UiKit.Place(UiKit.IconText(stats[i].text, stats[i].icon, 44, UiKit.Ink, bold: i == 0), 280 + (i % 2) * 440, sy + (i / 2) * 82, 430, 64));
         if (ResultsShowNew)
         {
-            float uy = 770;
-            foreach (var k in rep.UnlockKeys) { L(G.T(k), 34, UiKit.Good, 520, uy, 640, 48, bold: true); uy += 50; }
+            // NEW!: the unlock lines, plus the new staff member's portrait when Edgar / Maggie joins
+            float uy = 770, ux = 520;
+            string? joined = rep.UnlockKeys.Contains("unlock.edgar") ? "edgar" : rep.UnlockKeys.Contains("unlock.maggie") ? "maggie" : null;
+            if (joined != null && StaffRoom.Head(joined) is { } head)
+            {
+                ux = 670;
+                var face = new Panel { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
+                face.AddThemeStyleboxOverride("panel", UiKit.Box(UiKit.LoungeGreen, 10, UiKit.Good, 4, 0));
+                UiKit.Place(face, 528, 752, 128, 148);
+                face.AddChild(UiKit.Place(new TextureRect { Texture = head, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore }, 4, 4, 120, 140));
+                _results.AddChild(face);
+                ResultsNewPortrait = joined;
+            }
+            foreach (var k in rep.UnlockKeys) { L(G.T(k), 34, UiKit.Good, ux, uy, 1160 - ux, 48, bold: true); uy += 50; }
         }
 
-        // right: the pinned paper: Flesh icon + total, then the breakdown and the balance
-        float px = 1290, pw = 310, py = 320;
-        var icon = V52.Tex("hud/flesh_icon.png");
-        if (icon != null)
-            _results.AddChild(UiKit.Place(new TextureRect { Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore }, px + 20, py, pw - 40, 130));
-        py += 128;
-        L("+" + rep.Total, 76, UiKit.Wine, px, py, pw, 90, HorizontalAlignment.Center, true); py += 100;
-        void P(string text, Color c) { L(text, 26, c, px, py, pw, 40, HorizontalAlignment.Center); py += 40; }
-        P(G.F("results.correct", r.Correct, r.FleshFromCorrect), paperInk);
-        if (r.FleshLost > 0) P(G.F("results.errors", r.Wrong, r.FleshLost), UiKit.BadDark);
-        P(G.F("results.archives", r.ArchivedCount, r.FleshFromArchives), paperInk);
-        if (rep.ClearFlesh > 0) P(G.F("results.clear", rep.ClearFlesh), UiKit.GoodDark);
-        if (rep.FirstClearFlesh > 0) P(G.F("results.first_clear", rep.FirstClearFlesh), UiKit.GoodDark);
+        // right: the pinned paper: total, the breakdown and the balance; every amount is followed by the Flesh icon
+        float px = 1290, pw = 310, py = 340;
+        var flesh = UiKit.FleshIcon;
+        void Centered(HBoxContainer row, float y, float h)
+        {
+            row.Alignment = BoxContainer.AlignmentMode.Center;
+            _results.AddChild(UiKit.Place(row, px, y, pw, h));
+        }
+        Centered(UiKit.IconText("+" + rep.Total, flesh, 76, UiKit.Wine, bold: true, iconScale: 0.9f), py, 110); py += 130;
+        // each entry on two lines (label, then the amount + icon) so nothing runs past the paper
+        void P(string label, string amount, Color c)
+        {
+            L(label, 24, new Color(c, 0.8f), px, py, pw, 32, HorizontalAlignment.Center);
+            Centered(UiKit.IconText(amount, flesh, 28, c, bold: true), py + 30, 36);
+            py += 70;
+        }
+        P(G.F("results.correct", r.Correct), "+" + r.FleshFromCorrect, paperInk);
+        if (r.FleshLost > 0) P(G.F("results.errors", r.Wrong), "−" + r.FleshLost, UiKit.BadDark);
+        P(G.F("results.archives", r.ArchivedCount), "+" + r.FleshFromArchives, paperInk);
+        if (rep.ClearFlesh > 0) P(G.T("results.clear"), "+" + rep.ClearFlesh, UiKit.GoodDark);
+        if (rep.FirstClearFlesh > 0) P(G.T("results.first_clear"), "+" + rep.FirstClearFlesh, UiKit.GoodDark);
         py += 12;
-        L(G.F("results.balance", rep.Balance), 32, paperInk, px, py, pw, 48, HorizontalAlignment.Center, true);
+        Centered(UiKit.IconText(G.F("results.balance", rep.Balance), flesh, 32, paperInk, bold: true), py, 48);
         var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         row.AddThemeConstantOverride("separation", 24);
         UiKit.Place(row, 0, 960, 1920, 100);

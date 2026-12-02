@@ -33,11 +33,10 @@ public partial class CardView : Control
     // L3 measuring
     public double? MarkerCm { get; set; }
     public Color MarkerColor { get; set; } = UiKit.Wine;
+    /// <summary>L3: the glowing zone (off while the TUT302 tombstones stack up).</summary>
+    public bool ShowZone { get; set; } = true;
     /// <summary>Tutorial: a line from the candidate's skull top out to the tombstone column.</summary>
     public bool ShowSkullLine { get; set; }
-    // tutorial highlights
-    public bool HighlightTargets { get; set; }
-    public bool HighlightOthers { get; set; }
     /// <summary>A stamp across the photo ("MISMEASURED"), or null.</summary>
     public string? Stamp { get; set; }
 
@@ -88,9 +87,10 @@ public partial class CardView : Control
             Art.DrawCardFrame(this, size, _shownFill, Art.DiscoveryTierColor(tenths));
         }
 
-        // Photo background.
-        if (Framed) DrawRect(new Rect2(Vector2.Zero, size), new Color(0.93f, 0.93f, 0.93f));
-        else Art.Fill(this, Art.RoundRect(0, 0, size.X, size.Y, 28), new Color(0.97f, 0.94f, 0.89f));
+        // Photo background. v8.5: L3 files are the staff-room floor's ink green instead of white.
+        var photoBg = Spec.Measures && !Spec.Partner ? UiKit.LoungeGreen : Framed ? new Color(0.93f, 0.93f, 0.93f) : new Color(0.97f, 0.94f, 0.89f);
+        if (Framed) DrawRect(new Rect2(Vector2.Zero, size), photoBg);
+        else Art.Fill(this, Art.RoundRect(0, 0, size.X, size.Y, 28), photoBg);
         DrawSetTransformMatrix(Transform2D.Identity);
 
         // v8.4: the level's partner (S1-S3) is shown as its full-body art (also on L2: not an X-ray)
@@ -108,14 +108,13 @@ public partial class CardView : Control
             case 1: DrawEyes(baseXf); break;
             case 2:
                 V52.DrawXray(this, Spec.TargetCount, baseXf);
-                V52.RingRibs(this, Spec.TargetCount, HighlightTargets, HighlightOthers, baseXf);
                 break;
             default:
                 DrawSetTransformMatrix(baseXf);
-                DrawLine(new Vector2(0, HeightRules.FloorY), new Vector2(size.X, HeightRules.FloorY), new Color(0.3f, 0.25f, 0.3f), 3);
+                DrawLine(new Vector2(0, HeightRules.FloorY), new Vector2(size.X, HeightRules.FloorY), new Color(0.75f, 0.85f, 0.8f, 0.6f), 3);
                 DrawSetTransformMatrix(Transform2D.Identity);
-                DrawZone(baseXf);
-                V52.DrawL3Candidate(this, Spec.LookId, Spec.HeightCm, null, baseXf);
+                if (ShowZone) DrawZone(baseXf);
+                V52.DrawL3Candidate(this, Spec.LookId, Spec.HeightCm, Spec.Hat?.Slot, baseXf);
                 if (ShowSkullLine) DrawSkullLine(baseXf);
                 if (MarkerCm is { } cm) DrawMarker(cm, baseXf);
                 break;
@@ -158,8 +157,6 @@ public partial class CardView : Control
                 // The sockets are painted empty: an eye is drawn only where the spec has a pupil.
                 var (c, rx, ry) = V52.Socket(Spec.LookId, it.Slot);
                 if (it.Kind == ItemKind.EyePupil) V52.DrawPupilEye(this, c, rx, ry, baseXf);
-                if (HighlightTargets && it.Kind == ItemKind.EyePupil) V52.RingSocket(this, c, rx, ry, Art.HighlightColor, baseXf);
-                if (HighlightOthers && it.Kind == ItemKind.EyeEmpty) V52.RingSocket(this, c, rx, ry, UiKit.Bad, baseXf);
             }
             return;
         }
@@ -172,38 +169,41 @@ public partial class CardView : Control
                 // The cast art's sockets are all painted empty: an eye is drawn only where the spec has a pupil.
                 var at = Art.CastSocket(Spec.LookId, it.Slot, out float dia);
                 if (it.Kind == ItemKind.EyePupil) Art.DrawEyeTex(this, at, dia, baseXf);
-                if (HighlightTargets && it.Kind == ItemKind.EyePupil) Ring(baseXf, at, dia * 0.9f, Art.HighlightColor);
-                if (HighlightOthers && it.Kind == ItemKind.EyeEmpty) Ring(baseXf, at, dia * 0.9f, UiKit.Bad);
                 continue;
             }
             var c = Art.SlotCenter(1, it.Slot);
-            Art.DrawItem(this, it.Kind, c, 1f, 0, false, HighlightTargets && it.Kind == ItemKind.EyePupil, baseXf);
+            Art.DrawItem(this, it.Kind, c, 1f, 0, false, false, baseXf);
         }
     }
 
-    /// <summary>L3: the sweep line across the card, rising from the feet.</summary>
+    /// <summary>L3: the moving line across the card, with a light outline so it reads on the dark green file.</summary>
     private void DrawMarker(double cm, Transform2D xf)
     {
         DrawSetTransformMatrix(xf);
         float y = HeightRules.CardY(cm);
-        DrawLine(new Vector2(0, y), new Vector2(Art.CardSize.X, y), new Color(0.08f, 0.05f, 0.1f), 9);
-        DrawLine(new Vector2(0, y), new Vector2(Art.CardSize.X, y), MarkerColor, 5);
-        DrawColoredPolygon(new[] { new Vector2(0, y - 14), new Vector2(22, y), new Vector2(0, y + 14) }, MarkerColor);
+        var light = new Color(0.97f, 0.95f, 0.88f);
+        DrawLine(new Vector2(0, y), new Vector2(Art.CardSize.X, y), light, 11);
+        DrawLine(new Vector2(0, y), new Vector2(Art.CardSize.X, y), MarkerColor, 6);
+        var tri = new[] { new Vector2(0, y - 14), new Vector2(22, y), new Vector2(0, y + 14) };
+        DrawColoredPolygon(tri, MarkerColor);
+        DrawPolyline(tri.Append(tri[0]).ToArray(), light, 3, true);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 
-    /// <summary>L3 (v8.3): the target zone follows this candidate's own skull height (± the level's zone): a glowing
-    /// bracket on the left edge and a faint band across the card. No scale ticks.</summary>
+    /// <summary>L3 (v8.5): the glowing zone, <see cref="CardSpec.ZoneCm"/> tall and centred on this candidate's skull
+    /// top: a glowing bracket on the left edge and a faint band across the card. No scale ticks.</summary>
     private void DrawZone(Transform2D xf)
     {
         DrawSetTransformMatrix(xf);
-        float y0 = HeightRules.CardY(Spec.HeightCm + Spec.Level.ZoneHalfCm), y1 = HeightRules.CardY(Spec.HeightCm - Spec.Level.ZoneHalfCm);
+        var (lo, hi) = HeightRules.Zone(Spec.HeightCm, Spec.ZoneCm);
+        float y0 = HeightRules.CardY(hi), y1 = HeightRules.CardY(lo);
         float pulse = 0.5f + 0.5f * Mathf.Sin(_time * 5);
         var lime = new Color(0.83f, 0.93f, 0.2f);
-        DrawRect(new Rect2(0, y0, Art.CardSize.X, y1 - y0), new Color(lime, 0.16f + 0.08f * pulse));
+        DrawRect(new Rect2(0, y0, Art.CardSize.X, y1 - y0), new Color(lime, 0.2f + 0.08f * pulse));
         DrawRect(new Rect2(0, y0, 26, y1 - y0), new Color(lime, 0.75f + 0.25f * pulse));
-        DrawLine(new Vector2(0, y0), new Vector2(44, y0), new Color(0.1f, 0.08f, 0.12f), 3);
-        DrawLine(new Vector2(0, y1), new Vector2(44, y1), new Color(0.1f, 0.08f, 0.12f), 3);
+        var edge = new Color(0.92f, 0.97f, 0.7f);
+        DrawLine(new Vector2(0, y0), new Vector2(44, y0), edge, 3);
+        DrawLine(new Vector2(0, y1), new Vector2(44, y1), edge, 3);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 
@@ -215,13 +215,6 @@ public partial class CardView : Control
         var col = new Color(0.83f, 0.93f, 0.2f);
         for (float x = -70; x < Art.CardSize.X * 0.55f; x += 22) DrawLine(new Vector2(x, y), new Vector2(x + 12, y), col, 4);
         DrawCircle(new Vector2(Art.CardSize.X * 0.55f, y), 7, col);
-        DrawSetTransformMatrix(Transform2D.Identity);
-    }
-
-    private void Ring(Transform2D xf, Vector2 c, float r, Color col)
-    {
-        DrawSetTransformMatrix(xf);
-        DrawArc(c, r, 0, Mathf.Tau, 32, col, 4, true);
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 

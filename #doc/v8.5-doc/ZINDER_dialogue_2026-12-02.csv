@@ -1,0 +1,200 @@
+﻿section,id,speaker,zh,en,notes
+N1. 序章,—,动作,—,,不显示场景说明字幕（删掉“婚介所前台，桌上放着四个文件夹”这句）。场景：前台（A-BG01），4 个文件夹（A-PR01）用叠放的美术摞在桌子正中间。玩家点击这摞文件夹后，Morta 登场并开始 INTRO01；点击之前不显示对话框。光标移到文件夹上时，整摞文件夹左右摇一下，表示可以点击（规则同 III.C1 悬停反馈）；Morta 普通
+N1. 序章,INTRO01,Morta,“你就是新来的媒人？很好，坐。”,"""You're the new matchmaker? Good. Sit.""",Morta 普通
+N1. 序章,INTRO02,玩家,“慢着，我应聘的不是前台吗？”,"""Hold on. Didn't I apply for reception?""",—
+N1. 序章,INTRO03,Morta,“现在你升职了。恭喜。”,"""You've been promoted. Congratulations.""",Morta 普通
+N1. 序章,INTRO04,玩家,“……怎么听着这么不靠谱”,"""...Why does that sound so dodgy?""",—
+N1. 序章,INTRO05,Morta,“在我底下工作时薪120Flesh/H”,"""Work under me: 120 Flesh an hour.""",Morta 普通
+N1. 序章,INTRO07,玩家,“贵店真是蓬荜生辉啊，请问我什么时候入职？”,"""What a magnificent establishment! So, when do I start?""",—
+N1. 序章,INTRO08,Morta,“瞧你这点出息”,"""Cheaply bought, aren't you.""",Morta 普通
+N1. 序章,INTRO09,Morta,“只要你帮我做完 3 个委托，我就把这里让给你。”,"""Finish 3 cases for me, and this place is yours.""",Morta 普通
+N1. 序章,INTRO10,玩家,“可是这里总共有四个文件夹啊。”,"""But there are four folders here.""",桌子正中间那摞文件夹里，第 4 个酒红色文件夹（A-PR01）轻轻动一下；不用展示框
+N1. 序章,INTRO11,Morta,“......”,"""......""",Morta 普通
+N1. 序章,—,动作,—,,Morta 心虚，没有回答；约 0.5 秒后播放门铃（A-SFX01）→ 进入第一关关前。第 4 个文件夹留在桌上，金戒到结局才特写
+N2. 第一关：Zombella,—,动作,—,,音效：撞门（A-SFX10）；小交互：直接点击从门缝露出的头纱 3 下，每点一下就往屋里扯进一截，第 3 下全部扯进来，然后 Zombella 登场；Zombella 普通；展示框：脑子捧花（A-PR12），对话框：“（一束手捧脑花飞到了桌子上）” / “(A brain bouquet lands on the desk.)”
+N2. 第一关：Zombella,L1OPEN01,Zombella,“别看我。不对，看我！我像不像被人甩在圣坛前的女人？”,"""Don't look at me. No, look at me! Do I look like a woman left at the altar?""",Zombella 普通
+N2. 第一关：Zombella,L1OPEN02,玩家,“你像被埋在圣坛前的女人。”,"""You look like a woman buried at the altar.""",—
+N2. 第一关：Zombella,L1OPEN03,Zombella,“知音啊！我逢人就这么说！”,"""Finally, someone gets it! That's what I tell everyone!""",Zombella 普通
+N2. 第一关：Zombella,L1OPEN05,Zombella,“总之！”,"""Anyway!""",Zombella 普通
+N2. 第一关：Zombella,L1OPEN05A,Zombella,“今晚是我的忌日家宴，七大姑八大姨全到齐。年年都问同一句：‘死都死了，怎么还没嫁出去？’”,"""Tonight's my death-day family dinner. Every aunt and uncle, all of them. Same question every year: 'You're already dead. Why aren't you married yet?'""",Zombella 普通
+N2. 第一关：Zombella,L1OPEN05B,Zombella,“去年姑妈把我安排到小孩那桌，挨着我表弟。他九岁。从 1964 年起就九岁。”,"""Last year Auntie sat me at the kids' table, next to my cousin. He's nine. He's been nine since 1964.""",Zombella 哭
+N2. 第一关：Zombella,L1OPEN05C,Zombella,“今年她干脆写在请柬上：‘带家属？’三个问号，一只眼一个。”,"""This year she wrote it right on the invitation: 'Plus one???' Three question marks. One per eye.""",Zombella 普通；展示框：姑妈寄来的请柬（A-PR14）
+N2. 第一关：Zombella,L1OPEN05D,玩家,“所以，你想找什么样的对象？”,"""So, what kind of partner are you looking for?""",—；结局 END11 用同一句问 Morta
+N2. 第一关：Zombella,L1OPEN06,Zombella,“一个新郎。我已经放出话去了，今晚午夜前带一个回家。不多不少，三只眼。”,"""A groom. I've told them I'm bringing one home. Tonight, before midnight. Exactly three eyes.""",Zombella 普通
+N2. 第一关：Zombella,L1OPEN07,玩家,“为什么非得是三只？”,"""Why three?""",—
+N2. 第一关：Zombella,L1OPEN08,Zombella,“为什么不是三只？”,"""Why not three?""",Zombella 普通
+N2. 第一关：Zombella,—,动作,—,,桌上直接打开 Zombella 的委托文件夹（A-PR01），不用展示框；文件夹上的 UI 文字“Zombella: exactly 3 eyes / 刚好 3 只眼”。门铃响之前，文件夹封闭放在桌上
+N2. 第一关：Zombella,L1OPEN09,Zombella,“来，陪我练练。说‘我愿意’。”,"""Come on, practise with me. Say 'I do.'""",Zombella 普通；台词前加动作：“（隔着桌子抓住你的手）”
+N2. 第一关：Zombella,L1OPEN10,玩家,“不愿意。”,"""I don't.""",—
+N2. 第一关：Zombella,L1OPEN11,Zombella,“哟，还挺难追。我家里人肯定爱死你了。”,"""Ooh, playing hard to get. My family's going to love you.""",Zombella 普通
+N2. 第一关：Zombella,—,动作,—,,UI：“Tutorial / 教程”标题板滑入，停约 1 秒后滑出（用程序现有的图，不另画）
+N2. 第一关：Zombella,TUT100,Morta,“客户要的：三只眼。”,"""The client wants three eyes.""",Morta 普通；聚光介绍：只亮 Morta、对话框和目标提示（眼球罐 + 3 eyes）；按 Enter / 空格继续
+N2. 第一关：Zombella,TUT101,Morta,“只数有瞳孔的眼睛。”,"""Only count eyes with pupils.""",Morta 普通；卡片：2 只有瞳孔的眼睛 + 2 个空眼眶。聚光：全屏变暗，只亮 2 只有瞳孔的眼睛、Morta 立绘和对话框；空眼眶、嘴巴和其他 UI 都变暗，不画圈，不加框；按 Enter / 空格后恢复正常亮度
+N2. 第一关：Zombella,TUT102,Morta,“太少按左。”,"""Too few: press left.""",2 只眼的卡。全屏变暗，只亮左箭头和对话框；必须按 ← / A 才能继续，Enter / 空格无效
+N2. 第一关：Zombella,TUT102D,Morta,“太多按右。”,"""Too many: press right.""",4 只眼的卡。全屏变暗，只亮右箭头和对话框；必须按 → / D 才能继续
+N2. 第一关：Zombella,TUT102E,Morta,“正好按上。”,"""Just right: press up.""",3 只眼的卡。全屏变暗，只亮上箭头和对话框；必须按 ↑ / W 才能继续。按对后恢复正常亮度，接 TUT102B
+N2. 第一关：Zombella,TUT102A,Morta,“跟着亮的箭头按。全店就它受过培训。”,"""Press the glowing arrow. It's the only one here with training.""",短句提示；TUT102、TUT102D、TUT102E 按错方向时，在同一个对话框中显示，约 1 秒后恢复原句。卡片不动，画面仍然变暗，直到按对
+N2. 第一关：Zombella,TUT102B,Morta,“该你了。这回没箭头。”,"""Your turn. No arrows this time.""",Morta 普通；随机一张卡，没有箭头，不限时
+N2. 第一关：Zombella,TUT102C,Morta,“分错了，重数。”,"""Wrong pile. Count again. """,短句提示；独立判断答错时显示，并标出正确方向；换一张新卡，直到答对
+N2. 第一关：Zombella,TUT103,Morta,“得连着答对，错一个就从头来。”,"""You need a streak. One mistake and it starts over.""",Morta 普通；按 Enter / 空格继续
+N2. 第一关：Zombella,TUT103A,玩家,“这也太狠了吧。”,"""That's harsh.""",—
+N2. 第一关：Zombella,TUT103B,Morta,“再吵扣钱”,"""Keep whining and I dock your pay.""",Morta 普通；按 Enter / 空格继续
+N2. 第一关：Zombella,TUT103AA,玩家,“这也太酷了吧。”,"""That's... awesome.""",—
+N2. 第一关：Zombella,TUT103C,Morta,“天道酬勤，每成功9次，下一次就一定会找到对的人”,"""Hard work pays off. Nine in a row, and the next one is bound to be the one.""",Morta 普通；UI：连续目标直接设为 9/10；卡片：3 只眼，没有箭头。答对后进入归档练习
+N2. 第一关：Zombella,TUT103D,Morta,“归零了。给你调回九个，下不为例。”,"""Back to zero. I'll set it to nine. Just this once.""",答错时显示；先清零，再从 TUT103C 的 9/10 重来
+N2. 第一关：Zombella,TUT105,Morta,“对着发光卡片猛按空格吧，那就是我们客户要找的人”,"""See the glowing card? Mash Space. That's the one our client is looking for.""",Morta 普通；发光的真命天尸卡（随机丧尸，刚好 3 只眼）；5 秒内按 10 次空格（辅助模式 8 秒）
+N2. 第一关：Zombella,TUT105A,Morta,“太慢了。再来。”,"""Too slow. Again.""",短句提示；归档超时时显示，直到成功
+N2. 第一关：Zombella,TUT105B,Morta,“归档成功。”,"""Filed. """,短句提示；归档成功后显示。连续答对数清零，不发 Flesh，不计入归档数
+N2. 第一关：Zombella,TUT105C,Morta,“归档的真命天尸都记在这儿。凑齐三位，才算交差。”,"""Filed Soulmates go here. Get three and the job's done.""",Morta 普通（在客户位置）；TUT105B 消失后播放。全屏变暗，只亮 Morta 立绘、对话框和整个归档区域（标题、3 个文件夹和 0/3），归档区域高光；档案、箭头、圆点、计时、Flesh、目标和混乱进度都变暗。按 Enter / 空格后恢复正常亮度
+N2. 第一关：Zombella,TUT104,Morta,“别盯太久。三秒一到，进度清零。”,"""Don't stare. Three seconds, and your streak is gone.""",Morta 普通；UI：连续答对数设为 4；卡片：2 只眼。按 Enter / 空格后关闭对话框，自动演示：档案外圈的黄色细条走完 3 秒，最后 1 秒变红，火焰进度条同步。这时所有游戏按键无效；走完后卡片掉落，连续答对数归零，接 TUT104C
+N2. 第一关：Zombella,TUT104C,Morta,“这三个脑子是混乱值。错一次，亮一个。”,"""These three brains are Chaos. Each mistake lights one.""",Morta 普通；聚光介绍：只亮 Morta、对话框和混乱进度（0/3）；按 Enter / 空格后恢复正常亮度，然后自动演示混乱（按键无效）：混乱值从 0 逐格涨到 3，触发扔捧花干扰（A-FX11）3 秒，同时显示 TUT106A
+N2. 第一关：Zombella,TUT106A,Morta,“错三次就这样。客户的耐心是有限度的。”,"""Three mistakes does this. A client's patience has limits.""",Morta 普通；捧花抛起时显示。特效结束后按 Enter / 空格继续，混乱值清零
+N2. 第一关：Zombella,TUT108,Morta,“培训结束。从现在起，错了可就真算数了。”,"""Training's over. From now on, mistakes count.""",Morta 普通；按 Enter / 空格后显示目标和倒计时，教程记录全部清零。倒计时结束、正式开局时，客户位置从 Morta 换成 Zombella
+N2. 第一关：Zombella,L1CHAOS01,Zombella,“扔捧花咯！谁接着谁就——我愿意！我愿意！”,"""Bouquet toss! Whoever catches it... I do! I do!""",Zombella 普通；混乱触发：两侧往中间抛手捧花 3 秒
+N2. 第一关：Zombella,L1CHAOS02,Morta,“别接！数你的！”,"""Don't catch it! Count!""",Morta 普通
+N2. 第一关：Zombella,—,候选人,第一关通用归档台词，待写,,候选人卡上显示台词气泡
+N2. 第一关：Zombella,MAG_INS01,Maggie,“亲爱的，帮我端着这盘。两只手。”,"""Hold this plate for me, sweetie. Both hands.""",Maggie 端盘子；保险抵挡混乱时播放（仅重玩）
+N2. 第一关：Zombella,L1WIN01,Zombella,“三个新郎！整整三个！我嫁一个，另外两个当备胎。”,"""Three grooms! Three! I'll marry one and keep two as spares.""",Zombella 普通
+N2. 第一关：Zombella,L1WIN02,玩家,“备胎不是这么用的。”,"""That's not how spares work.""",—
+N2. 第一关：Zombella,L1WIN03,Zombella,“那我要哭了。”,"""Then I'm going to cry.""",Zombella 哭
+N2. 第一关：Zombella,—,互动,—,,玩家点击桌上的手帕（A-PR11）1 次，手帕从桌上飞向 Zombella；飞到后消失，播放 3 声擦拭音效，再继续对话。飞行时不能重复点击
+N2. 第一关：Zombella,L1WIN04,Zombella,“一块手帕，三只眼都擦到了。你天生就是吃这碗饭的。”,"""One hanky, all three eyes. You were born for this job.""",Zombella 普通
+N2. 第一关：Zombella,L1WIN04A,Zombella,“你问过为什么是三只。我们家祖祖辈辈都是三只眼。带个两只眼的回去，姑妈能把两只都挑出毛病来。”,"""You asked why three. Everyone in my family has three eyes. Bring home a two-eyed one, and Auntie finds fault with both.""",Zombella 普通；回收开场“为什么不是三只”
+N2. 第一关：Zombella,L1WIN05,Zombella,“最后彩排一次。我愿意！”,"""One last rehearsal. I do!""",Zombella 普通
+N2. 第一关：Zombella,L1WIN06,玩家,“还是不愿意。”,"""Still don't.""",—
+N2. 第一关：Zombella,L1WIN06A,候选人,“我愿意。”,"""I do.""",S1 立绘换到客户位置，桌子盖住下半身；不用展示框
+N2. 第一关：Zombella,L1WIN06B,Zombella,“（慢慢转过头）……姑妈会爱死你的。”,"""(Slowly turns her head) ...Auntie's going to love you.""",换回 Zombella 普通；之后立绘退场
+N2. 第一关：Zombella,—,动作,—,,Zombella 的委托文件夹换成盖章版（A-PR01）；音效：盖章
+N2. 第一关：Zombella,L1FAIL,Zombella,“午夜了，新郎没影。姑妈又要问了。年年问。严格来说，是问到永远。”,"""Midnight, and no groom. Auntie will ask again. Every year. Technically, forever.""",Zombella 哭；失败时播放
+N2. 第一关：Zombella,—,动作,—,,Morta 心虚；展示框：那张没入选的候选人卡（A-PR13）；对话框：“（Morta 把它塞进手提包）” / “(Morta slips it into her handbag.)”
+N2. 第一关：Zombella,L1POST01,玩家,“那张没进名单。”,"""That one didn't make the list.""",—
+N2. 第一关：Zombella,L1POST02,Morta,“存货。好店都得在后头留点货。”,"""Stock. Every good shop keeps some in the back.""",Morta 心虚
+N2. 第一关：Zombella,—,动作,—,,切到休息室（A-BG02），显示 Edgar 的场景；Edgar 普通
+N2. 第一关：Zombella,JOIN101,Morta,“数眼睛你会了。后面的客户要你数别的，你得有人帮忙。”,"""You can count eyes now. The next clients want other things counted. You'll need help.""",Morta 普通
+N2. 第一关：Zombella,JOIN102,Edgar,“Edgar，验尸官，前任。”,"""Edgar. Coroner. Former.""",Edgar 兴奋
+N2. 第一关：Zombella,JOIN102A,Edgar,“我的尸体宝宝们真是世界上最可爱的东西了”,"""My little corpse babies are the cutest things in the whole world.""",Edgar 兴奋
+N2. 第一关：Zombella,JOIN103,Edgar,“我想念我曾经检验过的宝宝们了。”,"""I miss all the babies I used to examine.""",Edgar 普通
+N2. 第一关：Zombella,JOIN104,玩家,“......”,"""......""",—
+N2. 第一关：Zombella,JOIN105,Edgar,“快快快全部给我，我来帮你找出最适合客人的尸体宝宝吧！”,"""Quick, quick, hand them all over! I'll find every client the perfect corpse baby!""",Edgar 普通
+N2. 第一关：Zombella,JOIN106,Edgar,“有我在，你不用连着答对那么多次，就能找到真命天尸。”,"""With me around, you won't need such a long streak to find a Soulmate.""",Edgar 普通；UI：休息室教学，高亮 Edgar 的头像和文件夹里的能力说明
+N3. 第二关：Calla Marrow,—,动作,—,,音效：门铃；Calla 普通
+N3. 第二关：Calla Marrow,L2OPEN01,Calla,“别动。”,"""Don't move.""",Calla 普通；音效：指关节“叮”（A-SFX20）；台词前加动作：“（用木槌敲了一下你的指关节）”
+N3. 第二关：Calla Marrow,L2OPEN02,Calla,“B 降调。令人失望。”,"""B flat. Disappointing.""",Calla 普通
+N3. 第二关：Calla Marrow,L2OPEN03,玩家,“我也很高兴认识你。”,"""Lovely to meet you too.""",—
+N3. 第二关：Calla Marrow,L2OPEN04,Calla,“Calla Marrow。我是一个被劝退的打击乐手。”,"""Calla Marrow. Percussionist. Asked to leave.""",Calla 普通
+N3. 第二关：Calla Marrow,L2OPEN05,玩家,“被劝退？”,"""Asked to leave?""",—
+N3. 第二关：Calla Marrow,L2OPEN06,Calla,“我独奏到一半的时候，木琴从台上摔下去了。”,"""Halfway through my solo, the xylophone fell off the stage.""",Calla 普通
+N3. 第二关：Calla Marrow,L2OPEN07,Calla,“第一排的一位先生解开了外套。我在他的肋骨上弹完了。那是我职业生涯里表现得最好的一场。”,"""A gentleman in the front row opened his coat. I finished on his ribs. Best performance of my career.""",Calla 普通
+N3. 第二关：Calla Marrow,L2OPEN07A,Calla,“就是那一刻，我知道了。我不独奏了。我要二重奏。”,"""That's when I knew. No more solos. I want a duet.""",Calla 微笑
+N3. 第二关：Calla Marrow,L2OPEN08,玩家,“他活下来了吗？”,"""Did he survive?""",—
+N3. 第二关：Calla Marrow,L2OPEN09,Calla,“他本来就死了。不过掉了一根肋骨，我现在拿它当音叉。”,"""He was already dead. He did lose a rib, though. I use it as a tuning fork now.""",Calla 普通；展示框：肋骨音叉（A-PR24）；音效：纯音（A-SFX20）
+N3. 第二关：Calla Marrow,L2OPEN10,Calla,“绝对不是因为愧疚，我只是现在碰巧喜欢露出四根肋骨的人。”,"""Not out of guilt. Absolutely not. I just happen to like people with four ribs showing now.""",Calla 普通
+N3. 第二关：Calla Marrow,L2OPEN11,玩家,“原来是傲娇”,"""Ah. A softie in denial.""",—
+N3. 第二关：Calla Marrow,L2OPEN12,Calla,“你说什么？”,"""Excuse me?""",Calla 普通
+N3. 第二关：Calla Marrow,—,动作,—,,桌上直接打开 Calla 的委托文件夹（A-PR01），不用展示框；文件夹上的 UI 文字“Calla: exactly 4 ribs / 刚好 4 根肋骨”。门铃响之前，文件夹封闭放在桌上
+N3. 第二关：Calla Marrow,TUT200,Edgar,“今天的档案我先审过了。看档案下面的圆点：你需要连续答对的次数变少了。”,"""I've gone through today's files already. See the dots under the file? Your streak just got shorter.""",Edgar 普通；UI：高亮档案下方的圆点（Edgar Lv1 时有 9 个，升级后按实际数值），员工卡上 Edgar 的头像高光一次
+N3. 第二关：Calla Marrow,TUT201,Edgar,“亮的是露出来的肋骨。”,"""The bright ones are exposed ribs.""",Edgar 普通；UI：X 光片聚光，不画圈：亮肋骨保持明亮并逐根亮一下计数（高光色数字），暗色骨影和其余部分变暗
+N3. 第二关：Calla Marrow,TUT202,Edgar,“裂了的肋骨还是一根。我最喜欢裂的。”,"""A cracked rib is still one rib. Cracked ones are my favourite.""",Edgar 普通；UI：聚光裂开的那根亮肋骨，脊椎和心脏变暗，不画圈；接着是练习卡：4 根亮肋骨 + 1 根暗色骨影
+N3. 第二关：Calla Marrow,TUT203,Edgar,“这张你来。我在旁边看。我最爱看了。”,"""This one's yours. I'll watch. Watching is my favourite.""",Edgar 兴奋；UI：独立判断 5 肋
+N3. 第二关：Calla Marrow,L2CHAOS01,Calla,“抱歉，我一紧张就打拍子。这次打到了血袋。”,"""Sorry. I tap when I'm nervous. This time I tapped the blood bag.""",Calla 普通；混乱触发：敲击声后，血迹溅到 X 光片上，持续 4 秒
+N3. 第二关：Calla Marrow,L2CHAOS02,Edgar,“太有意思了！没有心跳，居然还会紧张。记下来。”,"""Fascinating! No heartbeat, and still nervous. Noting that down.""",Edgar 兴奋
+N3. 第二关：Calla Marrow,—,候选人,第二关通用归档台词，待写,,候选人卡上显示台词气泡
+N3. 第二关：Calla Marrow,MAG_INS02,Maggie,“敲我的盘子吧。碎盘子比血好扫。”,"""Tap my plate instead. Broken plates sweep up easier than blood.""",Maggie 端盘子；保险抵挡混乱时播放（仅重玩）
+N3. 第二关：Calla Marrow,L2WIN01,Calla,“三位候选人。听听看。”,"""Three candidates. Let's have a listen.""",Calla 普通
+N3. 第二关：Calla Marrow,L2WIN01A,候选人,“要我屏住呼吸吗？”,"""Should I hold my breath?""",S2 立绘换到客户位置，桌子盖住下半身；不用展示框
+N3. 第二关：Calla Marrow,L2WIN01B,Calla,“你还有呼吸？”,"""You still breathe?""",Calla 普通
+N3. 第二关：Calla Marrow,L2WIN01C,候选人,“没有。”,"""No.""",换回 S2 立绘
+N3. 第二关：Calla Marrow,L2WIN01D,Calla,“很好。杂音少一个。”,"""Good. One less noise.""",Calla 普通
+N3. 第二关：Calla Marrow,—,互动,—,,玩家把木槌（A-PR21）拖到小木琴（A-PR22）上，播放 4 个音（A-SFX21）；拖错弹回
+N3. 第二关：Calla Marrow,L2WIN02,玩家,“这……还挺好听的。”,"""That's... actually kind of nice.""",—
+N3. 第二关：Calla Marrow,L2WIN03,Calla,“别动。”,"""Don't move.""",Calla 普通；音效：指关节“叮”
+N3. 第二关：Calla Marrow,L2WIN04,Calla,“还是 B 降调。不过你有进步。”,"""Still B flat. But you're improving.""",Calla 微笑
+N3. 第二关：Calla Marrow,—,动作,—,,Calla 的委托文件夹换成盖章版（A-PR01）；音效：盖章
+N3. 第二关：Calla Marrow,L2FAIL,Calla,“要开幕了。我自己独奏。我和这根肋骨排练过了。”,"""Curtain's going up. I'll play solo. The rib and I have rehearsed.""",Calla 普通；失败时播放
+N3. 第二关：Calla Marrow,—,动作,—,,切到休息室（A-BG02），显示 Maggie 的场景；Maggie 普通
+N3. 第二关：Calla Marrow,JOIN201,Morta,“我给你找了个帮手。她给四十场丧尸婚礼做过饭。”,"""I found you some help. She's catered forty zombie weddings.""",Morta 普通
+N3. 第二关：Calla Marrow,JOIN202,玩家,“都办得顺利吗？”,"""Did they go well?""",—
+N3. 第二关：Calla Marrow,JOIN203,Maggie,“一场都没有。但人人都吃饱了。”,"""Not one. But everyone went home full.""",Maggie 普通
+N3. 第二关：Calla Marrow,JOIN204,玩家,“你能帮我们做什么？”,"""What can you do for us?""",—
+N3. 第二关：Calla Marrow,JOIN205,Maggie,“客户一紧张，我就在他们乱扔东西之前，先塞点什么到他们手里。”,"""When a client gets nervous, I put something in their hands before they start throwing things.""",Maggie 端盘子；UI：休息室教学，高亮盘子图标
+N3. 第二关：Calla Marrow,JOIN206,Maggie,“手里端着一盘菜，很难闹起来。”,"""It's hard to make a scene holding a plate of food.""",Maggie 普通
+N3. 第二关：Calla Marrow,MAG_INS00,Maggie,“这次算我请的。”,"""This one's on me.""",Maggie 端盘子；保险抵挡混乱时播放，UI 上一个盘子碎掉
+N4. 第三关：Mortimer Plank,—,动作,—,,音效：门铃；Mortimer 普通；桌前放棺材盖（A-PR31）
+N4. 第三关：Mortimer Plank,L3OPEN01,Mortimer,“别动。”,"""Don't move.""",Mortimer 普通；音效：拉卷尺；台词前加动作：“（把卷尺拉到你肩上）”
+N4. 第三关：Mortimer Plank,L3OPEN02,Mortimer,“谢谢。习惯了。”,"""Thanks. Force of habit.""",Mortimer 普通；音效：咳嗽；台词后加动作：“（咳出一小撮木屑）”
+N4. 第三关：Mortimer Plank,L3OPEN03,玩家,“你对谁都这样吗？”,"""Do you do this to everyone?""",—
+N4. 第三关：Mortimer Plank,L3OPEN04,Mortimer,“你们都是我的潜在客户啊”,"""You're all potential customers.""",Mortimer 普通
+N4. 第三关：Mortimer Plank,L3OPEN05,Mortimer,“Mortimer Plank。做棺材的。”,"""Mortimer Plank. I make coffins.""",Mortimer 普通
+N4. 第三关：Mortimer Plank,L3OPEN06,Mortimer,“几年前我做了一口双人的。给她留了位置。一米五五。”,"""A few years ago I built a double. Left room for her. One fifty-five.""",Mortimer 普通
+N4. 第三关：Mortimer Plank,L3OPEN07,玩家,“棺材还有双人的吗”,"""Double coffins are a thing?""",—
+N4. 第三关：Mortimer Plank,L3OPEN08,Mortimer,“盖子还没做完她就走了。”,"""She left before I finished the lid.""",Mortimer 普通
+N4. 第三关：Mortimer Plank,L3OPEN09,玩家,“可能是因为她暂时还不想死”,"""Maybe she just wasn't ready to die yet.""",—
+N4. 第三关：Mortimer Plank,L3OPEN10,Mortimer,“我早就放下了。墓园管委会可没放下。单身占着双人墓位，月底就要注销居留。”,"""I've moved on. The cemetery board hasn't. A single in a double plot, so my residency gets cancelled at the end of the month.""",Mortimer 普通；展示框：墓园清查通知单（A-PR36）
+N4. 第三关：Mortimer Plank,L3OPEN11,Mortimer,“所以我想找一位登记配偶。4.4 个墓碑高，新棺材已经裁好了。”,"""So I'm looking for a registered spouse. Four point four tombstones tall. The new coffin's already cut.""",Mortimer 普通
+N4. 第三关：Mortimer Plank,L3OPEN11A,Mortimer,“管委会只认墓碑的尺码。所以我带了五块。”,"""The board only goes by tombstones. So I brought five.""",Mortimer 普通；引出第三关的墓碑玩法
+N4. 第三关：Mortimer Plank,L3OPEN11B,玩家,“等等，你从身上哪里掏出来的这么大墓碑？”,"""Wait. Where on you were you keeping tombstones that big?""",—
+N4. 第三关：Mortimer Plank,L3OPEN11C,Mortimer,“……”,"""......""",Mortimer 普通；不回答
+N4. 第三关：Mortimer Plank,—,动作,—,,桌上直接打开 Mortimer 的委托文件夹（A-PR01），不用展示框；文件夹上的 UI 文字“Mortimer: 4.4 tombstones / 4.4 个墓碑”。门铃响之前，文件夹封闭放在桌上
+N4. 第三关：Mortimer Plank,L3OPEN12,Mortimer,“另外，你的我也画好了。一米七四。不急。”,"""Also, I've drawn up yours. One seventy-four. No rush.""",Mortimer 普通；展示框：给你的棺材草图（A-PR34）
+N4. 第三关：Mortimer Plank,L3OPEN13,玩家,“慢着，我还没死啊。”,"""Hold on, I'm not dead yet.""",—
+N4. 第三关：Mortimer Plank,L3OPEN14,Mortimer,“不急。”,"""No rush.""",Mortimer 普通
+N4. 第三关：Mortimer Plank,—,动作,—,,"UI：全屏提示“NEW RULES: MEASURE, DON’T SORT / 玩法变了：量身高，不用分类”，按空格继续；← / → 图例变灰并划掉，高亮 W / ↑ 键"
+N4. 第三关：Mortimer Plank,TUT301,Edgar,“左右键先忘掉。这次，我们量身高。”,"""Forget left and right. This time, we measure height.""",Edgar 兴奋；这时按 ← / → / A / D 只显示“Not this level / 这关不用”，不算错
+N4. 第三关：Mortimer Plank,TUT302,Edgar,“墓碑只负责站着。你要对准的，是发光的那一段。”,"""The tombstones just stand there. What you aim for is the glowing band.""",Edgar 普通；UI：5 块墓碑从地面逐块往上堆到 200 cm，再显示对准候选人头骨顶的发光区间，没有刻度
+N4. 第三关：Mortimer Plank,TUT303,玩家,“那一段一直在同一个地方？”,"""Does the band always stay in the same place?""",—
+N4. 第三关：Mortimer Plank,TUT304,Edgar,“每个尸体的高度都不一样。”,"""Every corpse is a different height.""",Edgar 普通；UI：换一位身高不同的候选人，区间跟着移到新的头骨顶
+N4. 第三关：Mortimer Plank,TUT305,Edgar,“指示器会自己上下乱跑。跑进发光的那一段就按 W。你只需要记录真实数据。”,"""The line runs up and down on its own. When it's inside the glowing band, press W. Just record the real numbers.""",Edgar 普通；UI：慢速练习（35 cm/s），候选人 175 cm，量对后自动归到“符合”
+N4. 第三关：Mortimer Plank,TUT306,Edgar,“量对了。继续连着答对，就会出现真命天尸。”,"""Measured right. Keep the streak going and a Soulmate will turn up.""",Edgar 普通；UI：高亮连续答对数 +1
+N4. 第三关：Mortimer Plank,—,互动,—,,慢速练习（35 cm/s）：候选人 155 cm，区间跟着移到较低的头骨顶；量对后自动归到“偏矮”
+N4. 第三关：Mortimer Plank,TUT307,Edgar,“量错了？我盖个章，连续答对从头算起。”,"""Measured wrong? I stamp it, and your streak starts over.""",Edgar 普通；UI：自动演示一次量错，盖上 Mismeasured 章，不算玩家失误
+N4. 第三关：Mortimer Plank,TUT308,Morta,“最后一个委托。完成它，招牌就归你。”,"""Last case. Finish it and the sign is yours.""",Morta 普通
+N4. 第三关：Mortimer Plank,TUT309,玩家,“这次我有帮手了。”,"""This time I've got help.""",—
+N4. 第三关：Mortimer Plank,—,互动,—,,全速练习（55 cm/s），没有提示：候选人 185 cm，戴着高帽子；量对后进入倒计时
+N4. 第三关：Mortimer Plank,L3CHAOS01,Mortimer,“抱歉，我一紧张就想钉点什么。”,"""Sorry. When I'm nervous, I need to nail something.""",Mortimer 普通；混乱触发：锤击震动，指示器加速 30%，4 秒
+N4. 第三关：Mortimer Plank,L3CHAOS02,Edgar,“锤了四秒。心跳还是零。太美了。”,"""Four seconds of hammering. Heart rate still zero. Beautiful.""",Edgar 兴奋；干扰按时长自然结束
+N4. 第三关：Mortimer Plank,—,候选人,第三关通用归档台词，待写,,候选人卡上显示台词气泡
+N4. 第三关：Mortimer Plank,MAG_INS03,Maggie,“手里拿着东西，就敲不了钉子了。”,"""Can't hammer nails with your hands full.""",Maggie 端盘子；保险抵挡混乱时播放
+N4. 第三关：Mortimer Plank,L3WIN01,Mortimer,“中介都找不到愿意和我办手续的人，你居然能找到四个”,"""The agencies couldn't find one person willing to sign with me. You found four.""",Mortimer 普通；台词前展示通知单（A-PR36，同开场那张），对话框：“（候选人已提交，等待登记）”
+N4. 第三关：Mortimer Plank,—,互动,—,,玩家把铜铭牌拖到棺材盖上；拖错弹回。铭牌刻字“Room for two”
+N4. 第三关：Mortimer Plank,L3WIN02,玩家,“要不装一扇门。反正只是办手续，登记完了，人家想走就能走。”,"""Why not put in a door? It's only paperwork. Once they're registered, they can leave whenever they like.""",—
+N4. 第三关：Mortimer Plank,L3WIN03,Mortimer,“一扇门。”,"""A door.""",Mortimer 普通；小交互：点击钉子 3 下，帮他把小门钉在棺材盖上（音效：锤击 ×3）
+N4. 第三关：Mortimer Plank,L3WIN04,Mortimer,“或者万一有人想留下。”,"""Or in case someone wants to stay.""",Mortimer 微笑
+N4. 第三关：Mortimer Plank,L3WIN04A,候选人,“门能从里面打开吗？”,"""Does the door open from the inside?""",S3 立绘换到客户位置，桌子盖住下半身；不用展示框
+N4. 第三关：Mortimer Plank,L3WIN04B,Mortimer,“能。”,"""It does.""",换回 Mortimer 微笑
+N4. 第三关：Mortimer Plank,L3WIN04C,候选人,“那我留下。”,"""Then I'll stay.""",S3 立绘
+N4. 第三关：Mortimer Plank,L3WIN04D,Mortimer,“你呢？你想留下吗？”,"""And you? Want to stay?""",换回 Mortimer 微笑；台词前加动作：“（转向你）”
+N4. 第三关：Mortimer Plank,L3WIN06,玩家,“我还是没死。”,"""I'm still not dead.""",—
+N4. 第三关：Mortimer Plank,L3WIN07,Mortimer,“不急。”,"""No rush.""",Mortimer 普通；之后立绘退场
+N4. 第三关：Mortimer Plank,—,动作,—,,Mortimer 的委托文件夹换成盖章版（A-PR01）；音效：盖章
+N4. 第三关：Mortimer Plank,L3FAIL,Mortimer,“坏了坏了，我的墓园永居该过期了。”,"""Oh no, oh no. My permanent plot is about to expire.""",Mortimer 普通；失败时播放
+N5. 结局,—,动作,—,,前台；黑屏字幕“A few nights later”；桌面放照片、磁带、明信片（A-PR41–A-PR43）
+N5. 结局,END01,Morta,“三份名单都交了。回信也到了。”,"""All three lists are in. The replies are here too.""",Morta 普通
+N5. 结局,—,互动,—,,展示框：Zombella 家的忌日全家福（A-PR41 正面，新郎固定为 S1）
+N5. 结局,END02,玩家,“全家都是三只眼。怪不得她要找三只眼的新郎”,"""The whole family has three eyes. No wonder she wanted a three-eyed groom.""",—
+N5. 结局,END02A,Zombella（照片背面手写）,“姑妈今年终于不催我结婚了——Z。”,"""This year Auntie finally stopped asking when I'm getting married. — Z""",展示框：照片背面（A-PR41 背面）；回收第一关姑妈的伏笔
+N5. 结局,—,互动,—,,点击磁带（A-PR42），播放二重奏（A-SFX41）
+N5. 结局,END03,Morta,“大艺术家来反馈了。”,"""Our great artist has sent feedback.""",Morta 普通
+N5. 结局,END03A,候选人（磁带里）,“（磁带里）弹完了？”,"""(On tape) Is it finished?""",只出文字，不配音
+N5. 结局,END03B,Calla（磁带里）,“（磁带里）这是个软骨头，敲一晚上就坏了”,"""(On tape) Soft bones, this one. One night of playing and he broke.""",只出文字，不配音，不显示立绘
+N5. 结局,—,互动,—,,展示框：明信片（A-PR43）
+N5. 结局,END03C,Mortimer 和伴侣（明信片附言）,“墓园永居续上了。不用横尸街头了，下次还找你办。——两个人”,"""Plot renewed. No more lying dead in the street. We'll book you again. — The two of us""",展示框仍是明信片（A-PR43），附言用对话框显示，不画进图里
+N5. 结局,END04,Morta,“你怎么还抢中介的活干”,"""Since when do you do the agency's job too?""",Morta 普通
+N5. 结局,END05,Morta,“没人回来退钱。在这行，这就叫浪漫。”,"""Nobody's come back for a refund. In this business, that's romance.""",Morta 普通
+N5. 结局,END06,Edgar,“员工也都完好无损。我查过了。”,"""The staff are all intact, too. I checked.""",Edgar 普通
+N5. 结局,END07,Maggie,“基本完好。我的盘子用光了。”,"""Mostly intact. I'm out of plates.""",Maggie 普通
+N5. 结局,—,动作,—,,切到门口招牌图（A-PR44）：试营业 → 正式
+N5. 结局,END08,Morta,“从今天起，这里你说了算。”,"""From today, this place is yours.""",切回前台；Morta 普通
+N5. 结局,—,动作,—,,Morta 普通（坐在客户位置）；桌面放打开的第 4 个文件夹（A-PR45）
+N5. 结局,END09,玩家,“第四个文件夹。”,"""The fourth folder.""",—
+N5. 结局,END10,Morta,“它等得够久了。我是你的第一位客户。”,"""It's waited long enough. I'm your first client.""",Morta 心虚；展示框：金戒特写（A-PR03）
+N5. 结局,END11,玩家,“你想找什么样的对象？”,"""What kind of partner are you looking for?""",—
+N5. 结局,END11A,Morta,“第一次从别人嘴里听到这个问题。嗯，让我好好想想”,"""First time anyone's asked me that. Hm. Let me think.""",Morta 心虚；台词前加动作：“（转着戒指）”
+N5. 结局,END12,Morta,“我生前不想谈恋爱，死后反而想体验一下活人谈恋爱的感觉了。”,"""Alive, I never wanted romance. Now that I'm dead, I'd like to know what dating the living feels like.""",Morta 普通
+N5. 结局,END13,玩家,“这在这儿可不好找。”,"""Those are hard to find around here.""",—
+N5. 结局,—,动作,—,,Morta 普通；音效：狗叫一声；对话框：“（手提包里传来一声狗叫。没人理会）”；为 END15 埋伏笔
+N5. 结局,—,动作,—,,展示框：那张折过的候选人卡（A-PR45）
+N5. 结局,END14,Morta,“那就从这张开始审。我一直留着库存呢。”,"""Then start with this one. I've been keeping stock in the back.""",Morta 普通
+N5. 结局,—,动作,—,,片尾彩蛋：黑屏字幕“A few weeks later”；切回前台，Morta 不在；Ghoulywood 明信片（A-PR46 正面）直接放大显示在画面中央，不用展示框，点击翻到背面
+N5. 结局,END15,Morta（明信片背面手写）,“试着约了几次会，一塌糊涂，狗还把对方咬了。想来想去，还是跟它过日子最开心。——M。又及：新戒指是我给自己买的。”,"""Tried a few dates. Disaster. The dog bit one of them. All things considered, I'm happiest with him. — M. P.S. I bought the new ring myself.""",明信片背面（A-PR46 背面）仍直接显示在画面中央，不用展示框和对话框。图上不写字，中英文都由 UI 排在明信片的空白处，不能超出卡面。按继续后收起明信片，再播放 END16；回收 END12、END13 后的狗叫和旧金戒；明信片正面的宝石戒指就是新戒指
+N5. 结局,END16,玩家,“结案。”,"""Case closed.""",—
+N5. 结局,—,动作,—,,主线完成。按钮：返回婚介所 / 制作人员

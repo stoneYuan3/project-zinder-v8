@@ -29,6 +29,10 @@ public partial class DialogueOverlay : Control
     }
     /// <summary>Where a request folder lies open on the desk (no prop frame, v8.4).</summary>
     static readonly Rect2 DeskFolderOpen = new(520, 440, 880, 620);
+    /// <summary>v8.5: the closed stack of 4 folders lies in the middle of the desk (it is also the intro's click target).</summary>
+    public static readonly Rect2 FolderStack = new(830, 596, 260, 206);
+    static readonly Vector2 FolderSize = new(220, 174);
+    const float StackWobbleSeconds = 0.45f, NudgeSeconds = 0.5f;
 
     private NpcView _npc = null!;
     private Painter _prop = null!, _deskProps = null!;
@@ -42,6 +46,9 @@ public partial class DialogueOverlay : Control
     private TaskCompletionSource<bool>? _advanceTcs;   // true = skip
     private ulong _shownAt;
     private string? _propId;
+    private Control _stackHit = null!;
+    private TaskCompletionSource<bool>? _stackTcs;
+    private float _wobbleAt = -10, _nudgeAt = -10;
 
     /// <summary>Stage cues embedded in story lines ("doorbell", "stamp", "caption:key", ...).</summary>
     public Action<string>? OnCue;
@@ -89,6 +96,15 @@ public partial class DialogueOverlay : Control
         _deskProps = new Painter { Paint = PaintDeskProps, Animated = true };
         UiKit.Place(_deskProps, 0, 0, 1920, 1080);
         AddChild(_deskProps);
+        // the intro's click target: fixed rect (the art wobbles, the hit area doesn't); one wobble per mouse entry
+        _stackHit = new Control { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, Visible = false };
+        UiKit.Place(_stackHit, FolderStack.Position.X, FolderStack.Position.Y, FolderStack.Size.X, FolderStack.Size.Y);
+        _stackHit.MouseEntered += () => _wobbleAt = _deskProps.Time;
+        _stackHit.GuiInput += ev =>
+        {
+            if (ev is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) _stackTcs?.TrySetResult(true);
+        };
+        AddChild(_stackHit);
         _prop = new Painter { Paint = PaintProp, Animated = true, Visible = false };
         UiKit.Place(_prop, 0, 0, 1920, 1080);
         AddChild(_prop);
@@ -172,6 +188,29 @@ public partial class DialogueOverlay : Control
         _npc.Npc = "";
     }
 
+    /// <summary>v8.5 prologue: the front desk with only the folder stack, no character and no dialog box, until the
+    /// player clicks the stack (it wobbles once each time the cursor enters it).</summary>
+    public async Task WaitForFolderStack()
+    {
+        Visible = true;
+        _room.Visible = _desk.Visible = _deskProps.Visible = true;
+        _prop.Visible = _caption.Visible = _box.Visible = _skip.Visible = false;
+        _npc.Visible = false;
+        _dim.Color = new Color(0, 0, 0, 0.15f);
+        _stackHit.Visible = true;
+        _stackTcs = new TaskCompletionSource<bool>();
+        await _stackTcs.Task;
+        _stackTcs = null;
+        _stackHit.Visible = false;
+        G.Sfx.Play(SfxEvent.Button);
+    }
+
+    public bool WaitingForFolderStack => _stackTcs != null;
+    public void DevClickFolderStack() => _stackTcs?.TrySetResult(true);
+
+    /// <summary>INTRO10: the 4th (wine) folder in the stack moves a little.</summary>
+    public void NudgeFourthFolder() => _nudgeAt = _deskProps.Time;
+
     /// <summary>A silent beat: the character on screen with no dialog box (e.g. Morta after INTRO10).</summary>
     public async Task Beat(string npc, string mood, double seconds)
     {
@@ -241,14 +280,23 @@ public partial class DialogueOverlay : Control
             p.DrawString(G.Theme.GetFont("bold", "Fonts"), new Vector2(0, 1050), caption, HorizontalAlignment.Center, 1920, 34, UiKit.Ink);
             return;
         }
-        // the closed stack, right end of the desk (the dialog box covers the middle)
+        // v8.5: the closed stack in the middle of the desk, the wine 4th folder at the back peeking out. Hover = the
+        // whole stack sways left-right once; INTRO10 = only the 4th folder jiggles. Reduced motion skips both.
+        float Decay(float at, float len, out float u) { u = (p.Time - at) / len; return u is >= 0 and < 1 && !G.ReduceMotion ? 1 - u : 0; }
+        float sway = Decay(_wobbleAt, StackWobbleSeconds, out float su) * Mathf.Sin(su * Mathf.Pi * 3) * 0.07f;
+        float nudgeK = Decay(_nudgeAt, NudgeSeconds, out float nu);
+        var pivot = new Vector2(FolderStack.GetCenter().X, FolderStack.End.Y);
+        p.DrawSetTransform(pivot, sway, Vector2.One);
         for (int i = 3; i >= 0; i--)
         {
             var tex = i == 3 ? special : folder;
-            var r = new Rect2(1665 + i * 6, 760 - i * 14, 240, 190);
+            var pos = new Vector2(FolderStack.Position.X + 8 + i * 8, FolderStack.End.Y - FolderSize.Y - i * 10) - pivot;
+            if (i == 3) pos += new Vector2(Mathf.Sin(nu * Mathf.Pi * 4) * 9, -Mathf.Abs(Mathf.Sin(nu * Mathf.Pi * 2)) * 8) * nudgeK;
+            var r = new Rect2(pos, FolderSize);
             if (tex != null) p.DrawTextureRect(tex, r, false);
             else Art.DrawFolder(p, r);
         }
+        p.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
 
     private void PaintProp(Painter p)
@@ -301,21 +349,28 @@ public static class PropView
                 }
                 return;
             }
-            case "reject_card":
+            case "invitation" or "notice" or "photo_back" when V52.Prop(kind) is { } paperArt:
             {
-                var card = CardSpec.Custom(Levels.Get(1), 2, new[] { 0, 1, 2, 3 }.Select(s => new ItemPlacement(s < 2 ? ItemKind.EyePupil : ItemKind.EyeEmpty, s, 0, false)));
-                float k = Mathf.Min(r.Size.X / Art.CardSize.X, r.Size.Y / Art.CardSize.Y) * 0.9f;
-                var pos = r.GetCenter() - Art.CardSize * k / 2;
-                var xf = new Transform2D(0.08f, new Vector2(k, k), 0, pos);
-                V52.DrawL1Face(ci, card.LookId, xf);
-                foreach (var it in card.Items)
+                // v8.5: the art carries no words; the text is laid over its blank areas, shrunk to fit (zh and en)
+                var fr = Fit(paperArt, r);
+                ci.DrawTextureRect(paperArt, fr, false);
+                Rect2 In(float x, float y, float w, float h) => new(fr.Position + new Vector2(x, y) * fr.Size, new Vector2(w, h) * fr.Size);
+                var ink = new Color(0.22f, 0.1f, 0.14f);
+                switch (kind)
                 {
-                    var (c, rx, ry) = V52.Socket(card.LookId, it.Slot);
-                    if (it.Kind == ItemKind.EyePupil) V52.DrawPupilEye(ci, c, rx, ry, xf);
+                    case "invitation":
+                        FitText(ci, bold, G.T("prop.invitation_text"), In(0.12f, 0.17f, 0.36f, 0.14f), 44, new Color(0.5f, 0.1f, 0.25f), paper: new Color(0.93f, 0.86f, 0.74f, 0.9f));
+                        break;
+                    case "notice":
+                        FitText(ci, bold, G.T("prop.notice"), In(0.57f, 0.33f, 0.34f, 0.30f), 34, ink);
+                        FitText(ci, bold, G.T("prop.notice_body"), In(0.09f, 0.665f, 0.82f, 0.2f), 30, ink);
+                        break;
+                    default:
+                        FitText(ci, bold, G.Story.Line("END02A")?.Text(G.Lang) ?? G.T("prop.photo_back"), In(0.1f, 0.24f, 0.62f, 0.48f), 40, new Color(0.45f, 0.1f, 0.28f));
+                        break;
                 }
                 return;
             }
-            case "photo_back":
             case "postcard_back":
             case "mortimer_postcard":
             {
@@ -348,6 +403,24 @@ public static class PropView
         Art.Fill(ci, Art.RoundRect(ph.Position.X, ph.Position.Y, ph.End.X, ph.End.Y, 18), new Color(0.95f, 0.92f, 0.84f), new Color(0.35f, 0.25f, 0.3f), 4);
         ci.DrawString(bold, ph.Position + new Vector2(0, ph.Size.Y / 2 + 16), G.T($"prop.{kind}"), HorizontalAlignment.Center, ph.Size.X, 44, UiKit.PhoneInk);
         ci.DrawString(bold, ph.Position + new Vector2(0, ph.Size.Y - 24), G.T("art.placeholder"), HorizontalAlignment.Center, ph.Size.X, 20, UiKit.PhoneDim);
+    }
+
+    /// <summary>Wrapped, centred text that always stays inside <paramref name="box"/>: the font shrinks until it
+    /// fits. Optional paper backing so text over drawn scribbles stays legible.</summary>
+    public static void FitText(CanvasItem ci, Font font, string text, Rect2 box, int maxSize, Color color, Color? paper = null)
+    {
+        int size = maxSize;
+        Vector2 sz;
+        while (true)
+        {
+            sz = font.GetMultilineStringSize(text, HorizontalAlignment.Center, box.Size.X, size);
+            if ((sz.Y <= box.Size.Y && sz.X <= box.Size.X) || size <= 12) break;
+            size -= 2;
+        }
+        float top = box.Position.Y + (box.Size.Y - sz.Y) / 2;
+        if (paper is { } bg)
+            Art.Fill(ci, Art.RoundRect(box.Position.X, top - 6, box.End.X, top + sz.Y + 6, 10), bg);
+        ci.DrawMultilineString(font, new Vector2(box.Position.X, top + font.GetAscent(size)), text, HorizontalAlignment.Center, box.Size.X, size, -1, color);
     }
 
     public static Rect2 Fit(Texture2D? tex, Rect2 r)

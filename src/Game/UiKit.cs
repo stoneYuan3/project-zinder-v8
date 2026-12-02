@@ -26,6 +26,13 @@ public static class UiKit
     public static readonly Color BadDark = new(0.75f, 0.14f, 0.16f);
     public static readonly Color ChaosDark = new(0.78f, 0.36f, 0.04f);
 
+    /// <summary>v8.5: the ink green of the staff-room floor (staff_room.png); fills the portrait frames and the L3 file.</summary>
+    public static readonly Color LoungeGreen = new(0f, 0.188f, 0.157f);   // #003028
+    /// <summary>v8.5: tutorial highlight text colour (same lime as the dialog key hints).</summary>
+    public static readonly Color Highlight = new(0.831f, 0.929f, 0.2f);   // #D4ED33
+    /// <summary>Grey for frames of levels not reached yet.</summary>
+    public static readonly Color Locked = new(0.5f, 0.5f, 0.52f);
+
     /// <summary>Name plate color per speaker, so players can tell who is talking at a glance. All keep white bold text
     /// readable (contrast ≥ 5:1); the name itself stays the primary cue (GDD III.C).</summary>
     public static Color SpeakerColor(string speaker) => speaker switch
@@ -130,6 +137,42 @@ public static class UiKit
     {
         var c = new ColorRect { Color = dim ?? new Color(0, 0, 0, 0.55f), MouseFilter = Control.MouseFilterEnum.Stop };
         return Place(c, 0, 0, 1920, 1080);
+    }
+
+    static readonly Dictionary<Texture2D, Texture2D> TrimCache = new();
+
+    /// <summary>The texture cropped to its visible (non-transparent) area, so icons line up with text. Cached.</summary>
+    public static Texture2D? Trimmed(Texture2D? tex)
+    {
+        if (tex == null) return null;
+        if (TrimCache.TryGetValue(tex, out var t)) return t;
+        var used = tex.GetImage()?.GetUsedRect() ?? new Rect2I(0, 0, tex.GetWidth(), tex.GetHeight());
+        t = used.Size.X > 0 && used.Size.Y > 0 ? new AtlasTexture { Atlas = tex, Region = new Rect2(used.Position, used.Size) } : tex;
+        TrimCache[tex] = t;
+        return t;
+    }
+
+    /// <summary>v8.5 Flesh icon (MAIN GAMEPLAY/flesh.PNG), trimmed.</summary>
+    public static Texture2D? FleshIcon => Trimmed(Art.Ui("flesh.png"));
+
+    /// <summary>A text label followed by an icon at the text's height (results stats, Flesh amounts, HUD).</summary>
+    public static HBoxContainer IconText(string text, Texture2D? icon, int size, Color color, bool bold = false, float iconScale = 1.15f)
+    {
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", Math.Max(4, size / 5));
+        var l = Label(text, size, color, HorizontalAlignment.Left, bold);
+        l.ClipText = false;
+        row.AddChild(l);
+        if (icon != null)
+        {
+            float h = size * iconScale, w = h * icon.GetWidth() / Mathf.Max(1, icon.GetHeight());
+            row.AddChild(new TextureRect
+            {
+                Texture = icon, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(w, h), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore,
+            });
+        }
+        return row;
     }
 
     public static async Task Wait(Node n, double seconds)

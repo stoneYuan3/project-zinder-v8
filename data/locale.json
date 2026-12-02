@@ -4,8 +4,8 @@
     "zh": "ZINDER"
   },
   "title.tagline": {
-    "en": "Still Dying to Meet You",
-    "zh": "死也想见你"
+    "en": "still dying to meet u",
+    "zh": "still dying to meet u"
   },
   "title.new": {
     "en": "NEW GAME",
@@ -24,8 +24,8 @@
     "zh": "退出"
   },
   "title.variant": {
-    "en": "build v8.2 · CDD V5.2 · tuning {0}",
-    "zh": "版本 v8.2 · CDD V5.2 · 调参 {0}"
+    "en": "build v8.5 · CDD V5.2 · tuning {0}",
+    "zh": "版本 v8.5 · CDD V5.2 · 调参 {0}"
   },
   "title.confirm_new": {
     "en": "Start a new game? The existing save will be overwritten.",
@@ -60,8 +60,8 @@
     "zh": "第3关：量身定做"
   },
   "level.3.desc": {
-    "en": "Mortimer Plank · hold W / ↑ to measure · 4.4 tombstones",
-    "zh": "Mortimer Plank · 按住 W / ↑ 量身高 · 4.4 个墓碑"
+    "en": "Mortimer Plank · press W / ↑ in the glowing band · 4.4 tombstones",
+    "zh": "Mortimer Plank · 指示线在发光区间时按 W / ↑ · 4.4 个墓碑"
   },
   "speaker.morta": {
     "en": "Aunt Morta",
@@ -192,8 +192,8 @@
     "zh": "规则：刚好 {0} 根亮肋骨   ·   ← A 更少   ↑ W 相等   → D 更多"
   },
   "rule.l3": {
-    "en": "Rule: {0}–{1} cm   ·   hold W / ↑, release in the glowing zone",
-    "zh": "规则：{0}–{1} 厘米   ·   按住 W / ↑，在发光区间里松手"
+    "en": "Rule: {0}–{1} cm   ·   press W / ↑ when the line is in the glowing band",
+    "zh": "规则：{0}–{1} 厘米   ·   指示线在发光区间时按 W / ↑"
   },
   "ind.more": {
     "en": ">{0}",
@@ -300,8 +300,8 @@
     "zh": "太慢了！连对清零"
   },
   "feedback.mismeasure": {
-    "en": "Mismeasured: missed the zone.",
-    "zh": "测量错误：没停在区间里。"
+    "en": "Mismeasured: the line wasn't in the zone.",
+    "zh": "测量错误：按键时指示线不在区间里。"
   },
   "feedback.archive_timeout": {
     "en": "The file was pulled back. No penalty.",
@@ -384,24 +384,24 @@
     "zh": "血肉 +{0}"
   },
   "results.correct": {
-    "en": "Correct judgments ×{0}: +{1}",
-    "zh": "正确判断 ×{0}：+{1}"
+    "en": "Correct judgments ×{0}",
+    "zh": "正确判断 ×{0}"
   },
   "results.errors": {
-    "en": "Errors ×{0}: −{1}",
-    "zh": "错误 ×{0}：−{1}"
+    "en": "Errors ×{0}",
+    "zh": "错误 ×{0}"
   },
   "results.archives": {
-    "en": "Archived ×{0}: +{1}",
-    "zh": "归档 ×{0}：+{1}"
+    "en": "Archived ×{0}",
+    "zh": "归档 ×{0}"
   },
   "results.clear": {
-    "en": "Level clear: +{0}",
-    "zh": "通关：+{0}"
+    "en": "Level clear",
+    "zh": "通关"
   },
   "results.first_clear": {
-    "en": "First clear: +{0}",
-    "zh": "首次通关：+{0}"
+    "en": "First clear",
+    "zh": "首次通关"
   },
   "results.archived": {
     "en": "Archived {0}/{1}",
@@ -421,15 +421,15 @@
   },
   "results.time_left": {
     "en": "Time left {0:0}s",
-    "zh": "剩余时间 {0:0}秒"
+    "zh": "剩余时间 {0:0}s"
   },
   "results.timeouts": {
     "en": "Timeouts {0}",
     "zh": "超时 {0}"
   },
   "results.balance": {
-    "en": "Balance: {0} Flesh",
-    "zh": "余额：{0}血肉"
+    "en": "Balance: {0}",
+    "zh": "余额：{0}"
   },
   "results.continue": {
     "en": "Continue",
@@ -503,13 +503,9 @@
     "en": "Level {0}/{1}",
     "zh": "等级 {0}/{1}"
   },
-  "staff.current": {
-    "en": "Now: {0}",
-    "zh": "当前：{0}"
-  },
-  "staff.next": {
-    "en": "Next: {0}",
-    "zh": "下一级：{0}"
+  "staff.lv_row": {
+    "en": "Lv{0}  {1}",
+    "zh": "Lv{0}  {1}"
   },
   "staff.cost": {
     "en": "Price: {0} Flesh",
@@ -635,14 +631,6 @@
     "en": "Correct!",
     "zh": "正确！"
   },
-  "tut.l3.hold_longer": {
-    "en": "Hold W / ↑ a little longer.",
-    "zh": "按住 W / ↑ 久一点。"
-  },
-  "tut.l3.solo": {
-    "en": "Full speed, no help. Hold W / ↑ and release in the zone.",
-    "zh": "全速，没有提示。按住 W / ↑，在区间里松手。"
-  },
   "tut.l3.solo_miss": {
     "en": "A little off. You'll get the hang of it.",
     "zh": "差了一点。多练几次就熟了。"
@@ -668,8 +656,8 @@
     "zh": "<{0}"
   },
   "hint.measure": {
-    "en": "Hold W / ↑: the line rises from their feet. Release in the glowing zone.",
-    "zh": "按住 W / ↑：线从脚下往上升，在发光的区间里松手。"
+    "en": "Measure height: press W / ↑ when the line sweeps into the glowing band.",
+    "zh": "量身高：指示线扫到发光区间时按 W / ↑"
   },
   "band.n": {
     "en": "band {0}",
@@ -686,10 +674,6 @@
   "results.flesh_title": {
     "en": "FLESH",
     "zh": "FLESH"
-  },
-  "results.kept": {
-    "en": "Flesh kept {0}",
-    "zh": "保留 Flesh {0}"
   },
   "staff.not_unlocked": {
     "en": "Not unlocked yet",
@@ -739,6 +723,14 @@
     "en": "Invitation: \"Plus one???\"",
     "zh": "请柬：“带家属？”"
   },
+  "prop.invitation_text": {
+    "en": "Plus one",
+    "zh": "带家属"
+  },
+  "prop.notice_body": {
+    "en": "A single occupying a double plot: residency cancelled at the end of the month.",
+    "zh": "单身占用双人墓位：月底注销居留。"
+  },
   "prop.tuning_fork": {
     "en": "Rib tuning fork",
     "zh": "肋骨音叉"
@@ -752,8 +744,8 @@
     "zh": "报价单：九折，算那扇门的"
   },
   "prop.photo_back": {
-    "en": "My aunt didn't find a single fault. — Z.",
-    "zh": "姑妈一个毛病都没挑出来。——Z"
+    "en": "This year Auntie finally stopped asking when I'm getting married. — Z",
+    "zh": "姑妈今年终于不催我结婚了——Z。"
   },
   "prop.postcard_back": {
     "en": "To the agency",
@@ -772,8 +764,8 @@
     "zh": "第四个文件夹"
   },
   "speaker.partner": {
-    "en": "The chosen one",
-    "zh": "选定的对象"
+    "en": "Candidate",
+    "zh": "候选人"
   },
   "end.caption.nights": {
     "en": "A few nights later",
@@ -796,8 +788,8 @@
     "zh": "玩法变了：量身高，不用分类"
   },
   "tut.l3.press_space": {
-    "en": "Press W / ↑ to continue",
-    "zh": "按 W / ↑ 继续"
+    "en": "Press Space to continue",
+    "zh": "按空格继续"
   },
   "effect.maggie.1": {
     "en": "Prevents Chaos from happening once",

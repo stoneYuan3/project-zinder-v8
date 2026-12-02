@@ -178,10 +178,9 @@ public partial class DevHarness : Node
         if (!await WaitReady()) { Log("card never ready"); return; }
         var c = S!.CurrentCard!;
         if (!c.Measures) { await Tap(KeyFor(c.CorrectDir, wasd)); return; }
-        KeyEv(Key.Up);
-        await Until(() => S == null || S.Measuring, 2);
-        await Until(() => S == null || !S.Measuring || S.MarkerCm >= c.HeightCm - 2, 5);
-        KeyEv(Key.Up, pressed: false);
+        // v8.5: wait until the moving line is well inside the zone, then one press
+        await Until(() => S == null || S.CurrentCard != c || Math.Abs(S.MarkerCm - c.HeightCm) <= c.ZoneCm / 2.0 - 2, 5);
+        if (S?.CurrentCard == c) await Tap(wasd ? Key.W : Key.Up);
         await Frames(2);
     }
 
@@ -190,10 +189,9 @@ public partial class DevHarness : Node
         if (!await WaitReady()) return;
         var c = S!.CurrentCard!;
         if (!c.Measures) { await Tap(KeyFor(WrongOf(c.CorrectDir))); return; }
-        KeyEv(Key.Up);
-        await Until(() => S == null || S.Measuring, 2);
-        await Until(() => S == null || !S.Measuring || S.MarkerCm >= 219, 5);
-        KeyEv(Key.Up, pressed: false);
+        // the line starts 30-90 cm from the zone: pressing at once is always a mismeasure
+        await Until(() => S == null || S.CurrentCard != c || Math.Abs(S.MarkerCm - c.HeightCm) > c.ZoneCm / 2.0 + 3, 5);
+        if (S?.CurrentCard == c) await Tap(Key.Up);
         await Frames(2);
     }
 
@@ -365,36 +363,26 @@ public partial class DevHarness : Node
         await PassObjective();
         Check("L3: round starts", await WaitRound());
         await Snap("30_l3_play");
-        Check("L3: sweep from the feet at 120 cm/s to 220, zone ±10, timer 120 s", S!.Level.MarkerStartCm == 0 && S.Level.MarkerEndCm == 220 && S.Level.MarkerSpeedCmPerSec == 120 && S.Level.ZoneHalfCm == 10 && S.Level.MainSeconds == 120);
+        Check("L3: line bounces 0-220 at 55 cm/s, zones 16-24 cm, timer 120 s", S!.Level.MarkerMinCm == 0 && S.Level.MarkerMaxCm == 220 && S.Level.MarkerSpeedCmPerSec == 55 && S.Level.ZoneHeightsCm.SequenceEqual(new[] { 16, 18, 20, 22, 24 }) && S.Level.MainSeconds == 120);
+        await WaitReady();
+        var c0 = S.CurrentCard!;
+        var (zlo, zhi) = HeightRules.Zone(c0.HeightCm, c0.ZoneCm);
+        double gap = c0.MarkerStartDir > 0 ? zlo - c0.MarkerStartCm : c0.MarkerStartCm - zhi;
+        Check("L3: the line starts 30-90 cm from the zone, heading for it", gap >= 30 - 1e-6 && gap <= 90 + 1e-6, $"start {c0.MarkerStartCm:0.0} dir {c0.MarkerStartDir} zone {zlo}-{zhi}");
         await Tap(Key.Left);
         await Tap(Key.Right);
         await Tap(Key.Space);
         Check("L3: left / right / space do nothing", S.Correct + S.Wrong == 0);
-        await WaitReady();
-        KeyEv(Key.Up);
-        await Sec(0.05);
-        KeyEv(Key.Up, pressed: false);
-        await Frames(2);
-        Check("L3: a tap shorter than 0.1 s is ignored", S.Correct + S.Wrong == 0 && S.CurrentCard != null);
-        await Correct();
-        Check("L3: release in their zone = correct, auto-filed", S.Correct == 1 && S.LastMeasurement is { Correct: true });
-        await WaitReady();
-        KeyEv(Key.Up);
-        await Sec(0.9);
         await Snap("31_l3_measuring");
-        KeyEv(Key.Up, pressed: false);
-        await Frames(2);
-        if (S.LastMeasurement is { Correct: false }) await Snap("32_l3_mismeasured");
-        await WaitReady();
-        KeyEv(Key.Up);
-        await Until(() => S.MarkerCm >= 219.9, 4);
-        KeyEv(Key.Up, pressed: false);
-        await Frames(2);
-        Check("L3: holding to the top is never correct", S.LastMeasurement is { Correct: false });
+        await Correct();
+        Check("L3: press in their zone = correct, auto-filed", S.Correct == 1 && S.LastMeasurement is { Correct: true });
+        await Wrong();
+        await Snap("32_l3_mismeasured");
+        Check("L3: press outside the zone = mismeasure", S.LastMeasurement is { Correct: false });
         await Wrong();
         await Wrong();
         Check("L3: mismeasures are errors (Chaos)", S.Mismeasures >= 3 && S.ChaosTriggers >= 1, $"mis {S.Mismeasures} chaos {S.Chaos}");
-        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order sweep 156 cm/s", Math.Abs(S.MarkerSpeed - 156) < 1e-6, $"{S.MarkerSpeed}");
+        if (S.Chaos == ChaosState.Active) Check("L3: Rush Order about 63 cm/s", Math.Abs(S.MarkerSpeed - 63) < 0.5, $"{S.MarkerSpeed}");
         await Snap("33_l3_rush_order");
         // natural failure: let the clock run out fast
         Engine.TimeScale = 25;
@@ -411,9 +399,15 @@ public partial class DevHarness : Node
         await ClickButton(_m.NewGameButton);
         Check("NEW GAME flips the sign to OPEN", await Until(() => _m.SignOpen, 2));
         await Snap("39_title_open");
-        Check("intro dialogue", await Until(() => _m.Dialogue.Active, 5));
+        Check("intro waits for the folder stack (no caption, no dialog box)", await Until(() => _m.Dialogue.WaitingForFolderStack, 5) && !_m.Dialogue.Active);
+        await Snap("40_intro_folder_stack");
+        Mouse(DialogueOverlay.FolderStack.GetCenter(), null);
+        await Sec(0.15);
+        await Snap("40a_intro_stack_hover");
+        await Click(DialogueOverlay.FolderStack.GetCenter());
+        Check("clicking the stack starts the intro", await Until(() => _m.Dialogue.Active, 5));
         await Snap("40_intro");
-        Check("intro starts with INTRO00", _m.Dialogue.Current?.Id == "INTRO00", _m.Dialogue.Current?.Id ?? "");
+        Check("intro starts with INTRO01", _m.Dialogue.Current?.Id == "INTRO01", _m.Dialogue.Current?.Id ?? "");
         await DialogueUntil(id => id == "INTRO10");
         await Snap("40b_intro10_desk_folders");
         Check("INTRO10: no ring / prop frame in the intro (v8.4)", _m.Dialogue.CurrentProp == null, _m.Dialogue.CurrentProp ?? "");
@@ -431,7 +425,11 @@ public partial class DevHarness : Node
         await Sec(0.4);
         await Snap("42b_tutorial_teacher_slot");
         await BotUntil(() => V.DevSpotlightOn, 20);
-        await Snap("42c_tutorial_arrow_dim");
+        await Snap("42c_tutorial_tut100_spotlight");
+        Check("TUT100 is spotlit (Morta, box, goal)", V.DevTutLine == "TUT100" && V.DevSpotlightOn, V.DevTutLine ?? "");
+        await BotUntil(() => V.DevTutLine == "TUT101" && V.DevSpotlightOn, 20);
+        await Snap("42d_tut101_pupils_spotlight");
+        Check("TUT101: only the pupils, Morta and the box are lit", V.DevTutLine == "TUT101" && V.DevSpotlightOn);
         await BotUntil(() => V.DevTutArchiving, 90);
         await Snap("43_tutorial_archive");
         await BotUntil(() => !V.DevInTutorial, 120);
@@ -503,7 +501,6 @@ public partial class DevHarness : Node
     }
     // ------------------------------------------------------------------ generic bot
 
-    private bool _spaceDown;
     private readonly HashSet<string> _shots = new();
 
     /// <summary>Plays whatever is on screen with real input until the condition holds.</summary>
@@ -516,6 +513,12 @@ public partial class DevHarness : Node
 
     private async Task BotStep()
     {
+        if (_m.Dialogue.WaitingForFolderStack)
+        {
+            await Sec(0.3);
+            await Click(DialogueOverlay.FolderStack.GetCenter());
+            return;
+        }
         if (_m.Dialogue.Visible)
         {
             await Sec(0.18);
@@ -569,19 +572,31 @@ public partial class DevHarness : Node
     private async Task TutorialStep()
     {
         var card = V.CurrentCardView;
-        if (V.DevNewRules) { await Sec(0.3); await Tap(Key.Up); return; }
+        // v8.5 checks: one screenshot of each spotlight / demo step, taken while it is on screen
+        if (await SnapTutorialStep()) return;
+        if (V.DevNewRules) { await Sec(0.3); await Tap(Key.Space); return; }
         if (V.DevTutArchiving) { await Tap(Key.Space); return; }
-        if (V.Level.Measures && card != null && (V.DevTutMeasureWaiting || V.DevTutMeasuring))
+        if (V.Level.Measures && card != null && V.DevTutMeasuring)
         {
-            if (!V.DevTutMeasuring && !_spaceDown) { KeyEv(Key.Up); _spaceDown = true; }
-            else if (V.DevTutMeasuring && V.DevTutMarker >= card.Spec.HeightCm - 2) { KeyEv(Key.Up, pressed: false); _spaceDown = false; }
-            await Frames(1);
+            if (Math.Abs(V.DevTutMarker - card.Spec.HeightCm) <= card.Spec.ZoneCm / 2.0 - 2) await Tap(Key.Up);
+            else await Frames(1);
             return;
         }
-        _spaceDown = false;
         if (card != null && !V.Level.Measures) await Tap(KeyFor(card.Spec.CorrectDir));
         await Sec(0.15);
+        if (await SnapTutorialStep()) return;   // a new step may have appeared during the wait
         await Tap(Key.Enter);
+    }
+
+    /// <summary>v8.5 checks: one screenshot of each spotlight / demo step while it is on screen. True if it took one.</summary>
+    private async Task<bool> SnapTutorialStep()
+    {
+        string? name = V.DevNewRules ? "t_new_rules"
+            : V.DevTutLine is { } tl && tl is "TUT100" or "TUT101" or "TUT104C" or "TUT106A" or "TUT105C" or "TUT200" or "TUT201" or "TUT202" or "TUT302" or "TUT304" or "TUT306" ? "t_" + tl : null;
+        if (name == null || !_shots.Add(name)) return false;
+        await Sec(name is "t_TUT201" or "t_TUT106A" ? 1.4 : 0.2);   // let the count / toss play out
+        await Snap(name);
+        return true;
     }
 
     // ------------------------------------------------------------------ --autoplay
@@ -610,14 +625,20 @@ public partial class DevHarness : Node
                 "L2OPEN04" => "a1_l2_story", "L2OPEN12A" => "a1b_l2_folder", "JOIN203" => "a2_maggie_joins", "L3OPEN01" => "a3_l3_story",
                 "L3OPEN12" => "a3b_l3_sketch", "L2WIN01A" => "a3c_partner_s2", "L3WIN04A" => "a3d_partner_s3",
                 "END00" => "a6_caption", "END02" => "a6b_photo", "END06" => "a6c_staff", "END07A" => "a6d_sign", "END10" => "a6e_ring",
-                "END16" => "a7_epilogue_end16", _ => null,
+                "END16" => "a7_epilogue_end16",
+                "INTRO10" => "a0_intro10_nudge", "L1OPEN05C" => "p1_invitation", "L1POST02" => "p2_reject_card", "L2OPEN09" => "p3_tuning_fork",
+                "L3OPEN10" => "p4_notice", "L3WIN01" => "p4b_notice_win", "END02A" => "p5_photo_back", _ => null,
             };
             if (_m.Interaction.Running) shot = "a4_interaction_" + _m.Interaction.Kind;
             if (V.DevInTutorial && V.Level.Number > 1) shot = $"a5_tutorial_l{V.Level.Number}";
             if (V.DevNewRules) shot = "a5b_l3_new_rules";
             if (V.DevInTutorial && V.Level.Measures && V.DevTutMeasuring) shot = "a5c_l3_tutorial_measure";
-            if (V.DevInRound && V.Level.Number == 3 && S is { Measuring: true }) shot = "a5d_l3_round_measure";
-            if (shot != null && _shots.Add(shot)) await Snap(shot);
+            if (V.DevInRound && V.Level.Number == 3 && S is { MarkerMoving: true }) shot = "a5d_l3_round_measure";
+            if (shot != null && _shots.Add(shot))
+            {
+                if (shot is "t_TUT201" or "t_TUT106A") await Sec(1.3);   // let the rib count / bouquet toss play out (2x speed)
+                await Snap(shot);
+            }
             await BotStep();
         }
         Engine.TimeScale = 1;

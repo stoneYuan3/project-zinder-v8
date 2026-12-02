@@ -21,7 +21,7 @@ public partial class DialogBoxView : Control
     private readonly RichTextLabel _text;
     private string _line = "", _hint = "";
     private Color _ink = UiKit.Ink;
-    static readonly Color HintColor = new(0.83f, 0.93f, 0.2f);
+    static Color HintColor => UiKit.Highlight;
     private readonly Painter _hand;
     private bool _handHover;
     private Texture2D? _tex;
@@ -95,8 +95,15 @@ public partial class DialogBoxView : Control
     /// <summary>What the player should do now (press Enter, a direction key, or wait), shown right after the line.</summary>
     public void SetHint(string? hint)
     {
+        bool fresh = (hint ?? "") != "" && hint != _hint;
         _hint = hint ?? "";
         Render();
+        // v8.5: highlight text flashes once as it appears (no loop, nothing drawn over the scene)
+        if (fresh && !G.ReduceMotion)
+        {
+            _text.SelfModulate = new Color(1.7f, 1.7f, 1.5f);
+            _text.CreateTween().TweenProperty(_text, "self_modulate", Colors.White, 0.35);
+        }
     }
 
     static string Esc(string s) => s.Replace("[", "[lb]");
@@ -106,6 +113,13 @@ public partial class DialogBoxView : Control
         string body = "[color=#" + _ink.ToHtml(false) + "]" + Esc(_line) + "[/color]";
         if (_hint != "") body += "  [color=#" + HintColor.ToHtml(false) + "][b]" + Esc(_hint) + "[/b][/color]";
         _text.Text = body;
+        // v8.5: long lines (zh or en) shrink until they fit inside the box instead of being cut off
+        var font = _text.GetThemeFont("normal_font");
+        string plain = _hint == "" ? _line : _line + "  " + _hint;
+        int size = (int)(36 * K);
+        while (size > (int)(22 * K) && font.GetMultilineStringSize(plain, HorizontalAlignment.Left, _text.Size.X - 8, size).Y > _text.Size.Y) size -= 2;
+        _text.AddThemeFontSizeOverride("normal_font_size", size);
+        _text.AddThemeFontSizeOverride("bold_font_size", size);
     }
 
     /// <summary>Tutorial heading (no story speaker): the name tab shows this text instead.</summary>

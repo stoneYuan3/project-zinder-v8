@@ -16,9 +16,7 @@ public static class GameConfig
     public static int? StreakTarget { get; set; }
     public static int? ChaosThreshold { get; set; }
     public static double? MarkerSpeedCmPerSec { get; set; }
-    public static double? ZoneHalfCm { get; set; }
-    /// <summary>L3 tutorial slow practice speed.</summary>
-    public static double TutorialSlowCmPerSec { get; set; } = 60;
+    public static double? ChaosMarkerMultiplier { get; set; }
     /// <summary>Story prop display frame scale (v8.4: 85 % of the v8.3 size, tunable).</summary>
     public static float PropFrameScale { get; set; } = 0.85f;
 
@@ -42,9 +40,8 @@ public static class GameConfig
     public static int[] UpgradeCost { get; set; } = { 0, 100, 180 };
     public static int StreakMin { get; set; } = 5;
 
-    // ---- Measurement (GDD II.C / II.E) ----
-    /// <summary>A Space press released sooner than this is ignored (no measurement, the player can try again).</summary>
-    public static double MeasureMinHoldSeconds { get; set; } = 0.1;
+    /// <summary>Staff room: how long a newly reached level's frame flashes after an upgrade (provisional).</summary>
+    public static double UpgradeFlashSeconds { get; set; } = 0.3;
 
     // ---- Deck / pacing ----
     public static double CardEnterSeconds { get; set; } = 0.2;
@@ -70,9 +67,9 @@ public static class GameConfig
         StreakTarget = null;
         ChaosThreshold = null;
         MarkerSpeedCmPerSec = null;
-        ZoneHalfCm = null;
-        TutorialSlowCmPerSec = 60;
+        ChaosMarkerMultiplier = null;
         PropFrameScale = 0.85f;
+        UpgradeFlashSeconds = 0.3;
         FleshPerCorrect = 2;
         FleshPerWrong = 1;
         FleshPerArchive = 10;
@@ -85,7 +82,6 @@ public static class GameConfig
         MaggieCharges = new[] { 0, 1, 2, 3 };
         UpgradeCost = new[] { 0, 100, 180 };
         StreakMin = 5;
-        MeasureMinHoldSeconds = 0.1;
         CardEnterSeconds = 0.2;
         EasyCardCount = 6;
         MaxSameDirectionRun = 2;

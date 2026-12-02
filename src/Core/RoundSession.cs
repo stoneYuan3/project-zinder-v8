@@ -38,7 +38,7 @@ public readonly record struct StaffLevels(int Edgar, int Maggie)
 public sealed record LogEvent(string Type, double T, IReadOnlyDictionary<string, object?> Data);
 
 /// <summary>
-/// All in-round rules (GDD II.D-II.J). Driven by Submit / BeginMeasure / ReleaseMeasure / ArchiveTap / Tick calls;
+/// All in-round rules (GDD II.D-II.J). Driven by Submit / PressMeasure / ArchiveTap / Tick calls;
 /// owns no visuals and no real-time clock. Inputs in a frame are processed before that frame's Tick, so an input at
 /// the deadline instant is valid.
 /// </summary>
@@ -95,10 +95,12 @@ public sealed class RoundSession
     public double CardTimeLeft { get; private set; }
     public bool CardTimerArmed { get; private set; }
 
-    // ---- Measuring (range_measure) ----
-    public bool Measuring { get; private set; }
+    // ---- Measuring (range_measure, v8.5) ----
+    /// <summary>The line's height and direction (+1 up, −1 down). It moves only while the current card is ready.</summary>
     public double MarkerCm { get; private set; }
-    public double HoldSeconds { get; private set; }
+    public int MarkerDir { get; private set; } = 1;
+    /// <summary>True while the line is moving on a ready card (it stops on the press, timeout or pause).</summary>
+    public bool MarkerMoving => Level.Measures && CardReady;
     public Measurement? LastMeasurement { get; private set; }
 
     // ---- Archive ----
@@ -170,9 +172,18 @@ public sealed class RoundSession
         CurrentCard = card;
         CardTimerArmed = false;
         CardTimeLeft = Level.AnswerWindowSeconds;
-        Log("card_shown", ("serial", card.Serial), ("look", card.LookId),
-            ("true_value", card.Measures ? card.HeightCm : card.TargetCount), ("answer", card.Answer.ToString()),
-            ("direction", card.CorrectDir.ToString()), ("distractors", card.Measures ? 0 : card.DistractorCount));
+        if (card.Measures)
+        {
+            MarkerCm = card.MarkerStartCm;
+            MarkerDir = card.MarkerStartDir;
+            Log("card_shown", ("serial", card.Serial), ("look", card.LookId), ("true_value", card.HeightCm),
+                ("answer", card.Answer.ToString()), ("direction", card.CorrectDir.ToString()),
+                ("start_cm", Math.Round(card.MarkerStartCm, 2)), ("start_dir", card.MarkerStartDir > 0 ? "up" : "down"),
+                ("zone_cm", card.ZoneCm));
+        }
+        else
+            Log("card_shown", ("serial", card.Serial), ("look", card.LookId), ("true_value", card.TargetCount),
+                ("answer", card.Answer.ToString()), ("direction", card.CorrectDir.ToString()), ("distractors", card.DistractorCount));
         return card;
     }
 
@@ -192,7 +203,6 @@ public sealed class RoundSession
         LastCard = CurrentCard;
         CurrentCard = null;          // a card is resolved exactly once
         CardTimerArmed = false;
-        Measuring = false;
     }
 
     private void ResetStreak()
@@ -251,44 +261,22 @@ public sealed class RoundSession
     // Measuring (range_measure)
     // =====================================================================
 
-    /// <summary>Space pressed: the marker starts rising from the bottom of the scale.</summary>
-    public bool BeginMeasure()
-    {
-        if (!CardReady || !Level.Measures || Measuring) return false;
-        Measuring = true;
-        HoldSeconds = 0;
-        MarkerCm = Level.MarkerStartCm;
-        return true;
-    }
-
-    /// <summary>Drops an unfinished measurement without judging (pause / focus loss). The card can be measured again.</summary>
-    public void CancelMeasure()
-    {
-        Measuring = false;
-        HoldSeconds = 0;
-        MarkerCm = Level.MarkerStartCm;
-    }
-
     /// <summary>
-    /// Space released: the marker stops and the game files the card itself. A press shorter than
-    /// <see cref="GameConfig.MeasureMinHoldSeconds"/> is ignored (marker back to the bottom; try again).
+    /// W / ↑ pressed (v8.5): judges the current card by where the line is at this instant (inside the zone, edges
+    /// included = correct) and files it itself. Only the first press per card counts; later ones are rejected.
     /// </summary>
-    public SubmitOutcome ReleaseMeasure()
+    public SubmitOutcome PressMeasure()
     {
-        if (!Measuring || !CardReady) { Measuring = false; return SubmitOutcome.Rejected; }
-        if (HoldSeconds < GameConfig.MeasureMinHoldSeconds - 1e-9)
-        {
-            Measuring = false;
-            MarkerCm = Level.MarkerStartCm;
-            return SubmitOutcome.Ignored;
-        }
+        if (!CardReady || !Level.Measures) return SubmitOutcome.Rejected;
 
         var card = CurrentCard!;
-        var m = HeightRules.Judge(Level, card.HeightCm, MarkerCm);
+        var m = HeightRules.Judge(card, MarkerCm);
         LastMeasurement = m;
         ResolveCurrent();
-        Log("measure_release", ("card", card.Serial), ("measured", Math.Round(m.MeasuredCm, 2)),
-            ("zone_min", m.ZoneMin), ("zone_max", m.ZoneMax), ("true_cm", m.TrueCm));
+        Log("measure_press", ("card", card.Serial), ("start_cm", Math.Round(card.MarkerStartCm, 2)),
+            ("start_dir", card.MarkerStartDir > 0 ? "up" : "down"), ("zone_cm", card.ZoneCm),
+            ("marker_cm", Math.Round(m.MeasuredCm, 2)), ("zone_min", m.ZoneMin), ("zone_max", m.ZoneMax),
+            ("true_cm", m.TrueCm), ("result", m.Correct ? "correct" : "mismeasure"));
         Log("system_judgment", ("direction", m.FiledDir.ToString()));
         if (m.Correct)
         {
@@ -443,7 +431,6 @@ public sealed class RoundSession
         ChaosTimeLeft = 0;
         CurrentCard = null;
         CardTimerArmed = false;
-        Measuring = false;
         Log("round_end", ("reason", "won"));
         Emit(RoundEvent.Won);
     }
@@ -455,7 +442,6 @@ public sealed class RoundSession
         MainTimeLeft = 0;
         CurrentCard = null;
         CardTimerArmed = false;
-        Measuring = false;
         Log("round_end", ("reason", "timeup"));
         Emit(RoundEvent.Lost);
     }
@@ -478,11 +464,8 @@ public sealed class RoundSession
             return;
         }
 
-        if (Measuring)
-        {
-            HoldSeconds += dt;
-            MarkerCm = Math.Min(Level.MarkerEndCm, MarkerCm + MarkerSpeed * dt);
-        }
+        if (MarkerMoving)
+            (MarkerCm, MarkerDir) = HeightRules.Advance(MarkerCm, MarkerDir, MarkerSpeed * dt, Level.MarkerMinCm, Level.MarkerMaxCm);
         MainTimeLeft -= dt;
         TickChaos(dt);
         TickCardTimer(dt);
@@ -503,7 +486,10 @@ public sealed class RoundSession
         var card = CurrentCard;
         ResolveCurrent();
         Timeouts++;
-        Log("result", ("result", "timeout"), ("card", card.Serial));
+        if (card.Measures)
+            Log("result", ("result", "timeout"), ("card", card.Serial), ("start_cm", Math.Round(card.MarkerStartCm, 2)),
+                ("start_dir", card.MarkerStartDir > 0 ? "up" : "down"), ("zone_cm", card.ZoneCm), ("marker_cm", Math.Round(MarkerCm, 2)));
+        else Log("result", ("result", "timeout"), ("card", card.Serial));
         Emit(RoundEvent.CardTimeout);
         ResetStreak();
     }

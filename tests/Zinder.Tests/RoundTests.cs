@@ -29,19 +29,16 @@ public static class T
     {
         var c = Ready(s);
         if (!s.Level.Measures) return s.Submit(c.CorrectDir);
-        s.BeginMeasure();
-        // Advance until the marker is at the true height (small steps keep it inside the band).
-        while (s.MarkerCm < c.HeightCm - 0.5) s.Tick(0.01);
-        return s.ReleaseMeasure();
+        // Advance in small steps until the moving line is inside the zone, then one press.
+        while (Math.Abs(s.MarkerCm - c.HeightCm) > c.ZoneCm / 2.0 - 0.5) s.Tick(0.005);
+        return s.PressMeasure();
     }
 
     public static SubmitOutcome Wrong(RoundSession s)
     {
         var c = Ready(s);
         if (!s.Level.Measures) return s.Submit(WrongDir(c.CorrectDir));
-        s.BeginMeasure();
-        s.Tick(2.5);                       // marker pinned at the top (220 cm): above every zone
-        return s.ReleaseMeasure();
+        return s.PressMeasure();           // the line starts 30-90 cm from the zone: an immediate press misses
     }
 
     public static void Corrects(RoundSession s, int n)
@@ -147,7 +144,7 @@ public class JudgingTests
     {
         var s1 = T.Session(1);
         T.Ready(s1);
-        Assert.False(s1.BeginMeasure());
+        Assert.Equal(SubmitOutcome.Rejected, s1.PressMeasure());
         var s3 = T.Session(3);
         T.Ready(s3);
         Assert.Equal(SubmitOutcome.Rejected, s3.Submit(SwipeDir.Up));
@@ -266,83 +263,170 @@ public class AnswerWindowTests
     }
 
     [Fact]
-    public void Release_after_deadline_is_timeout()
+    public void L3_no_press_within_window_is_timeout()
     {
         var s = T.Session(3);
         T.Ready(s);
-        s.BeginMeasure();
         s.Tick(3.05);
         Assert.Equal(1, s.Timeouts);
-        Assert.Equal(SubmitOutcome.Rejected, s.ReleaseMeasure());
+        Assert.Equal(SubmitOutcome.Rejected, s.PressMeasure());
         Assert.Equal(0, s.Wrong);
     }
 }
 
 public class MeasureTests
 {
+    static (double lo, double hi) ZoneOf(CardSpec c) => HeightRules.Zone(c.HeightCm, c.ZoneCm);
+
     [Fact]
-    public void Sweep_starts_at_the_feet_runs_at_120_and_clamps_at_220()
+    public void L3_config_matches_doc_section_D()
     {
-        var s = T.Session(3);
-        T.Ready(s);
-        s.BeginMeasure();
-        Assert.Equal(0, s.MarkerCm, 3);
-        s.Tick(1.0);
-        Assert.Equal(120, s.MarkerCm, 3);
-        s.Tick(1.5);
-        Assert.Equal(220, s.MarkerCm, 3);
+        GameConfig.ResetDefaults();
+        var l = Levels.ForPlay(3);
+        Assert.Equal(55, l.MarkerSpeedCmPerSec);
+        Assert.Equal(63, l.MarkerSpeedCmPerSec * l.ChaosMarkerMultiplier, 0);
+        Assert.Equal(4, l.ChaosSeconds);
+        Assert.Equal(35, l.TutorialSlowCmPerSec);
+        Assert.Equal(55, l.TutorialFullCmPerSec);
+        Assert.Equal((0, 220), (l.MarkerMinCm, l.MarkerMaxCm));
+        Assert.Equal((30.0, 90.0), (l.StartOffsetMinCm, l.StartOffsetMaxCm));
+        Assert.Equal(new[] { 16, 18, 20, 22, 24 }, l.ZoneHeightsCm);
+        Assert.Equal(20, l.TutorialZoneHeightCm);
     }
 
     [Fact]
-    public void Short_tap_ignored_and_marker_reset()
+    public void Line_starts_30_to_90_cm_from_the_zone_heading_for_it()
     {
-        var s = T.Session(3);
-        T.Ready(s);
-        s.BeginMeasure();
-        s.Tick(0.05);
-        Assert.Equal(SubmitOutcome.Ignored, s.ReleaseMeasure());
-        Assert.Equal(0, s.MarkerCm, 3);
-        Assert.NotNull(s.CurrentCard);
-        Assert.True(s.BeginMeasure());
+        GameConfig.ResetDefaults();
+        var deck = new DeckGenerator(Levels.Get(3), 7);
+        bool sawUp = false, sawDown = false;
+        for (int i = 0; i < 300; i++)
+        {
+            var c = deck.Next();
+            var (lo, hi) = ZoneOf(c);
+            Assert.InRange(c.MarkerStartCm, 0, 220);
+            double gap = c.MarkerStartDir > 0 ? lo - c.MarkerStartCm : c.MarkerStartCm - hi;
+            Assert.InRange(gap, 30 - 1e-9, 90 + 1e-9);
+            if (c.MarkerStartDir > 0) sawUp = true; else sawDown = true;
+        }
+        Assert.True(sawUp);
+        Assert.True(sawDown);   // short candidates leave room above the zone (tall ones always start below)
     }
 
     [Fact]
-    public void Zone_is_true_height_plus_minus_10_inclusive()
+    public void Zone_height_is_one_of_16_to_24_per_card_and_varies()
+    {
+        GameConfig.ResetDefaults();
+        var deck = new DeckGenerator(Levels.Get(3), 3);
+        var seen = new HashSet<int>();
+        for (int i = 0; i < 200; i++) seen.Add(deck.Next().ZoneCm);
+        Assert.Subset(new HashSet<int> { 16, 18, 20, 22, 24 }, seen);
+        Assert.True(seen.Count >= 4);
+        Assert.Equal(20, CardSpec.Custom(Levels.Get(3), 0, 175).ZoneCm);   // tutorial cards: 20 cm
+    }
+
+    [Fact]
+    public void Line_moves_at_55_and_bounces_off_0_and_220()
+    {
+        Assert.Equal((210.0, 1), HeightRules.Advance(100, 1, 110, 0, 220));
+        Assert.Equal((200.0, -1), HeightRules.Advance(100, 1, 140, 0, 220));    // 120 up to the top, 20 back down
+        Assert.Equal((30.0, 1), HeightRules.Advance(20, -1, 50, 0, 220));       // 20 down to 0, 30 back up
+        Assert.Equal((100.0, 1), HeightRules.Advance(100, 1, 440, 0, 220));     // a full round trip
+
+        var s = T.Session(3);
+        var c = T.Ready(s);
+        double start = s.MarkerCm;
+        Assert.Equal(c.MarkerStartCm, start, 6);
+        s.Tick(0.2);
+        Assert.Equal(start + c.MarkerStartDir * 11, s.MarkerCm, 6);               // 55 cm/s, toward the zone
+    }
+
+    [Fact]
+    public void Line_position_does_not_depend_on_frame_rate()
+    {
+        var a = T.Session(3, 5);
+        T.Ready(a);
+        var b = T.Session(3, 5);
+        T.Ready(b);
+        a.Tick(2.4);
+        for (int i = 0; i < 240; i++) b.Tick(0.01);
+        Assert.Equal(a.MarkerCm, b.MarkerCm, 6);
+    }
+
+    [Fact]
+    public void Line_waits_for_the_card_and_stops_on_pause()
+    {
+        var s = T.Session(3);
+        var c = s.DrawCard()!;
+        s.Tick(1);
+        Assert.Equal(c.MarkerStartCm, s.MarkerCm, 6);    // not ready yet: the line waits
+        s.MarkCardReady();
+        s.Paused = true;
+        s.Tick(1);
+        Assert.Equal(c.MarkerStartCm, s.MarkerCm, 6);
+    }
+
+    [Fact]
+    public void Press_judges_by_position_edges_inclusive()
     {
         var l = Levels.Get(3);
-        Assert.True(HeightRules.Judge(l, 175, 165).Correct);
-        Assert.True(HeightRules.Judge(l, 175, 185).Correct);
-        Assert.False(HeightRules.Judge(l, 175, 164.9).Correct);
-        Assert.False(HeightRules.Judge(l, 175, 185.1).Correct);
-        Assert.True(HeightRules.Judge(l, 155, 150).Correct);         // the zone follows the candidate, not the client
-        Assert.Equal(SwipeDir.Left, HeightRules.Judge(l, 165, 0).FiledDir);
-        Assert.Equal(SwipeDir.Up, HeightRules.Judge(l, 175, 0).FiledDir);
-        Assert.Equal(SwipeDir.Right, HeightRules.Judge(l, 185, 0).FiledDir);
+        Assert.True(HeightRules.Judge(l, 175, 20, 165).Correct);
+        Assert.True(HeightRules.Judge(l, 175, 20, 185).Correct);
+        Assert.False(HeightRules.Judge(l, 175, 20, 164.9).Correct);
+        Assert.False(HeightRules.Judge(l, 175, 20, 185.1).Correct);
+        Assert.True(HeightRules.Judge(l, 175, 16, 183).Correct);
+        Assert.False(HeightRules.Judge(l, 175, 16, 183.1).Correct);
+        Assert.True(HeightRules.Judge(l, 155, 24, 143).Correct);        // the zone follows the candidate, not the client
+        Assert.Equal(SwipeDir.Left, HeightRules.Judge(l, 165, 20, 0).FiledDir);
+        Assert.Equal(SwipeDir.Up, HeightRules.Judge(l, 175, 20, 0).FiledDir);
+        Assert.Equal(SwipeDir.Right, HeightRules.Judge(l, 185, 20, 0).FiledDir);
     }
 
     [Fact]
-    public void Holding_to_the_top_is_never_correct()
+    public void Only_the_first_press_counts()
+    {
+        var s = T.Session(3);
+        T.Ready(s);
+        Assert.Equal(SubmitOutcome.Wrong, s.PressMeasure());
+        Assert.Equal(SubmitOutcome.Rejected, s.PressMeasure());
+        Assert.Equal(1, s.Wrong);
+    }
+
+    [Fact]
+    public void Pressing_at_once_is_never_correct()
     {
         for (int seed = 1; seed <= 20; seed++)
         {
             var s = T.Session(3, seed);
             T.Ready(s);
-            s.BeginMeasure();
-            s.Tick(2.9);
-            Assert.Equal(SubmitOutcome.Wrong, s.ReleaseMeasure());
+            Assert.Equal(SubmitOutcome.Wrong, s.PressMeasure());
         }
     }
 
     [Fact]
-    public void Rush_order_speeds_the_sweep_to_156()
+    public void Press_logs_start_direction_zone_marker_and_result()
+    {
+        var s = T.Session(3);
+        var logs = new List<LogEvent>();
+        s.OnLog += logs.Add;
+        T.Correct(s);
+        var press = logs.Single(e => e.Type == "measure_press");
+        foreach (var k in new[] { "start_cm", "start_dir", "zone_cm", "marker_cm", "result" }) Assert.True(press.Data.ContainsKey(k), k);
+        Assert.Equal("correct", press.Data["result"]);
+        var shown = logs.First(e => e.Type == "card_shown");
+        Assert.True(shown.Data.ContainsKey("start_cm") && shown.Data.ContainsKey("zone_cm"));
+    }
+
+    [Fact]
+    public void Rush_order_is_about_63()
     {
         var s = T.Session(3);
         for (int i = 0; i < 3; i++) T.Wrong(s);
         Assert.Equal(ChaosState.Active, s.Chaos);
-        T.Ready(s);
-        s.BeginMeasure();
-        s.Tick(0.5);
-        Assert.Equal(78, s.MarkerCm, 3);
+        var c = T.Ready(s);
+        double start = s.MarkerCm;
+        s.Tick(0.2);
+        Assert.Equal(63.25 * 0.2, Math.Abs(s.MarkerCm - start), 6);
     }
 
     [Fact]

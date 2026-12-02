@@ -20,6 +20,11 @@ public sealed class CardSpec
     public IReadOnlyList<ItemPlacement> Items { get; init; } = Array.Empty<ItemPlacement>();
     /// <summary>Height levels: true height in cm (to the top of the skull).</summary>
     public int HeightCm { get; init; }
+    /// <summary>Height levels (v8.5): this card's zone height, centred on the skull top.</summary>
+    public int ZoneCm { get; init; }
+    /// <summary>Height levels (v8.5): where the line starts and which way it first moves (+1 up, −1 down).</summary>
+    public double MarkerStartCm { get; init; }
+    public int MarkerStartDir { get; init; } = 1;
     /// <summary>The level's story partner (S1-S3, v8.4): only ever an archive card; drawn as its full-body art,
     /// never counted or measured, and always matches the request.</summary>
     public bool Partner { get; init; }
@@ -45,13 +50,19 @@ public sealed class CardSpec
     public static CardSpec Custom(LevelDef level, int lookId, IEnumerable<ItemPlacement> items) =>
         new() { Serial = -1, Level = level, LookId = lookId, Items = items.ToList() };
 
-    /// <summary>A height card with the given height (tutorials / tests); hat = 0 tall hat, 1 tall hair.</summary>
-    public static CardSpec Custom(LevelDef level, int lookId, int heightCm, int? hat = null) =>
-        new()
+    /// <summary>A height card with the given height (tutorials / tests); hat = 0 tall hat, 1 tall hair. The zone is
+    /// the tutorial height unless given; the line starts per the usual rule from <paramref name="startSeed"/>.</summary>
+    public static CardSpec Custom(LevelDef level, int lookId, int heightCm, int? hat = null, int? zoneCm = null, int startSeed = 0)
+    {
+        int zone = zoneCm ?? level.TutorialZoneHeightCm;
+        var (start, dir) = HeightRules.PickStart(level, heightCm, zone, new Random(startSeed));
+        return new()
         {
-            Serial = -1, Level = level, LookId = lookId, HeightCm = heightCm,
+            Serial = -1, Level = level, LookId = lookId, HeightCm = heightCm, ZoneCm = zone,
+            MarkerStartCm = start, MarkerStartDir = dir,
             Items = hat is int h ? new[] { new ItemPlacement(ItemKind.Hat, h, 0, false) } : Array.Empty<ItemPlacement>(),
         };
+    }
 
     /// <summary>A counting card with exactly <paramref name="count"/> targets (L1 eyes / L2 ribs).</summary>
     public static CardSpec Counting(LevelDef level, int serial, int lookId, int count, bool easy, Random rng) =>
@@ -62,8 +73,13 @@ public sealed class CardSpec
     {
         var (min, max) = level.BandHeights(band, centered: easy);
         int h = rng.Next(min, max + 1);
-        var items = new List<ItemPlacement>();
-        return new CardSpec { Serial = serial, Level = level, LookId = lookId, HeightCm = h, Items = items };
+        int zone = level.ZoneHeightsCm[rng.Next(level.ZoneHeightsCm.Length)];
+        var (start, dir) = HeightRules.PickStart(level, h, zone, rng);
+        return new CardSpec
+        {
+            Serial = serial, Level = level, LookId = lookId, HeightCm = h, ZoneCm = zone,
+            MarkerStartCm = start, MarkerStartDir = dir, Items = new List<ItemPlacement>(),
+        };
     }
 }
 
